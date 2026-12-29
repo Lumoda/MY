@@ -1,0 +1,65 @@
+'use strict'
+const pad = n => String(n).padStart(2,'0')
+function key(d = new Date()) {
+  return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+}
+const date = day => new Date(day+'T00:00:00')
+function shift(day, n) {
+  const d = date(day)
+  d.setDate(d.getDate()+n)
+  return key(d)
+}
+function studyDay(d = new Date(),late = true) {
+  return late && d.getHours() < 1 ? shift(key(d),-1) : key(d)
+}
+const sunday = day => shift(day,-date(day).getDay())
+const weekOf = day => Array.from({length:7},(_,i)=>shift(sunday(day),i))
+const hours = Array.from({length:18},(_,i)=>i+7)
+const planHours=data=>data.late===false?hours.slice(0,-1):hours
+const delta = (a,b) => Math.round((Date.parse(a)-Date.parse(b))/86400000)
+const clock = time => {
+  const d = new Date(time)
+  return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())
+}
+const duration = ms => [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(pad).join(':')
+function initial() {
+  return {exam:['2026-11-19','2027-11-18','2028-11-16'].find(d=>d>=key()) || '2028-11-16',
+    tasks:{}, locked:{}, special:{}, start:null, sessions:[], subjects:[], theme:0, photo:false, intro:true,
+    bg:'night',allPages:false,late:true,dark:false,controls:{dark:true,music:true,study:true,date:true,chat:true,device:true}}
+}
+// Hours stay individually addressable in the grid. Only explicitly linked neighbours share a task.
+function spanOf(data,id){
+  const origin=id.slice(0,10),slot=h=>origin+'-'+h
+  let hour=+id.slice(11),end=hour+1
+  const group=data.tasks[id]?.group
+  if(group){
+    while(hour>7 && data.tasks[slot(hour-1)]?.group===group)hour--
+    while(end<(data.late===false?24:25) && data.tasks[slot(end)]?.group===group)end++
+  }
+  return {origin,hour,end,ids:Array.from({length:end-hour},(_,i)=>slot(hour+i))}
+}
+function agenda(data, day, today = studyDay(new Date(),data.late)) {
+  const rows = Object.entries(data.tasks)
+    .filter(([id,t])=>{
+      if(data.late===false&&id.endsWith('-24'))return false
+      const origin=id.slice(0,10)
+      if(origin!==day&&!(origin<day&&day<=(t.done||today)))return false
+      return !t.group||data.tasks[origin+'-'+(+id.slice(11)-1)]?.group!==t.group
+    })
+    .map(([id,t])=>({...t,id,...spanOf(data,id)}))
+    .sort((a,b)=>a.origin.localeCompare(b.origin)||a.hour-b.hour)
+  const count = rows.filter(t=>t.done && t.done<=day).length
+  return {rows,count,perfect:rows.length>0 && count===rows.length}
+}
+function free(data, day) {
+  return planHours(data).filter(h=>!data.locked[day+'-'+h]).length
+}
+function records(data, day, now = Date.now()) {
+  const min = +date(day), max = +date(shift(day,1))
+  const all = data.start ? [...data.sessions,{start:data.start,end:now,live:true}] : data.sessions
+  const rows = all.map((s,index)=>({...s,index,from:Math.max(min,s.start),to:Math.min(max,s.end),running:!!s.live,live:!!s.live && now<max}))
+    .filter(s=>s.start<max && (s.end>min || s.start===min))
+    .sort((a,b)=>b.from-a.from)
+  return {rows,total:rows.reduce((v,r)=>v+Math.max(0,r.to-r.from),0)}
+}
+if(typeof module!=='undefined') module.exports={key,date,shift,studyDay,weekOf,delta,initial,agenda,free,records,duration}

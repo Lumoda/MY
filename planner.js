@@ -1,0 +1,275 @@
+'use strict'
+
+let marking=false,linking=false,yearMode=false,linkAnchor=null
+const viewPicker=active=>`<div class="segments viewPicker" aria-label="달력 보기">${['주','월','년'].map((name,n)=>
+  `<button type="button" data-do="view:${n}" aria-pressed="${active===n}" class="${active===n?'chosen':''}">${name}</button>`).join('')}</div>`
+
+function yearCalendar(){
+  const year=+month.slice(0,4)
+  const cards=Array.from({length:12},(_,i)=>{
+    const first=year+'-'+pad(i+1)+'-01',count=new Date(year,i+1,0).getDate()
+    const offset=date(first).getDay(),prefix=first.slice(0,8)
+    const grid=Array.from({length:count},(_,n)=>{
+      const day=prefix+pad(n+1)
+      const style=day===civil?'current':data.special[day]?'specialDate':timeMode&&records(data,day).total?'hasStudy':''
+      return `<span class="${style}" ${n===0?'style="grid-column:'+(1+offset)+'"':''}>${n+1}</span>`
+    }).join('')
+    return button('pickMonth:'+first,`<b>${i+1}월</b><span class="miniGrid">${days.map(d=>'<small>'+d+'</small>').join('')}${grid}</span>`,'miniMonth '+(civil.startsWith(prefix)?'currentMonth':''))
+  }).join('')
+  return `<div class="line bar spread"><h2>${year}년</h2>${arrows('year','연도')}</div><div class="yearGrid">${cards}</div>`
+}
+function calendar(){
+  const start=sunday(month)
+  const end=new Date(+month.slice(0,4),+month.slice(5,7),0)
+  const cells=Math.ceil((end.getDate()+date(month).getDay())/7)*7
+  const toggle=`<button type="button" class="pill mode" data-do="timeMode" aria-pressed="${timeMode}">${icon('stats',18)}스크린 타임</button>`
+  const wrap=content=>frame('캘린더',`<section class="glass panel calendarPanel">${viewPicker(yearMode?2:1)}${content}</section>`,toggle)
+  if(yearMode)return wrap(yearCalendar())
+  const dates=Array.from({length:cells},(_,i)=>shift(start,i))
+  const now=Date.now()
+  const times=timeMode?dates.map(d=>records(data,d,now).total):[]
+  const peak=Math.max(1,...times)
+  const total=times.reduce((sum,t,i)=>sum+(dates[i].slice(0,7)===month.slice(0,7)?t:0),0)
+  return wrap(`<div class="spread line bar"><h2>${month.slice(0,4)}년 ${+month.slice(5,7)}월</h2>${arrows('month','달')}</div>
+    <div class="month ${timeMode?'timed':''} ${marking?'marking':''}">${days.map(d=>'<b>'+d+'</b>').join('')}
+    ${dates.map((day,i)=>{
+      const base='day '+(day.slice(0,7)!==month.slice(0,7)?'dim ':'')
+      if(timeMode){
+        const ms=times[i], full=duration(ms)
+        return button('timeDay:'+day,`<strong>${+day.slice(8)}</strong>
+          <time>${full.slice(0,5)}<em>${full.slice(5)}</em></time>
+          <i><b style="width:${ms?Math.max(5,ms/peak*100):0}%"></b></i>`,
+          base+(day===civil?'now ':'')+(ms?'recorded ':'')+(timeDay===day?'picked':''),fmt(day)+' 공부 시간 '+full)
+      }
+      const {rows,perfect}=agenda(data,day),special=data.special[day]
+      const badge=special?`<span class="specialLabel">${escapeHTML(special)}</span>`:''
+      return button((marking?'special:':'week:')+day,`<strong>${+day.slice(8)}</strong>${badge}${rows.map(t=>`<span class="${t.done && t.done<=day?'strike':''}">${t.origin<day?'↳ ':''}${escapeHTML(t.text)}</span>`).join('')}`,
+        base+(perfect?'perfect ':'')+(day===today?'now':''),fmt(day)+' '+(marking?'특별한 날 편집':'주간 일정')+(special?' · '+escapeHTML(special):''))
+    }).join('')}</div>
+    ${timeMode?`<footer class="spread line"><span>월간 공부 시간</span><b>${duration(total)}</b></footer>
+      ${timeDay?dayDetail(timeDay):''}`:
+      `<footer class="line legends"><span><i></i> 모두 완료</span>
+        <button data-do="mark" aria-pressed="${marking}"><i></i> 특별한 날</button></footer>`}`)
+}
+function specialEditor(day){
+  const value=data.special[day]||''
+  modal('특별한 날',`<form id="specialForm" data-id="${day}"><label>${fmt(day,true)}
+    <input autofocus id="specialName" maxlength="50" required value="${escapeHTML(value)}" placeholder="이름"></label>
+    <div class="line">${value?button('unmark:'+day,'삭제'):''}<button class="primary grow">저장</button></div></form>`)
+}
+function dayDetail(day){
+  const {rows,total}=records(data,day)
+  return `<section class="detail"><div class="spread line"><h3>${fmt(day)} · ${duration(total)}</h3>${circle('timeDay:'+day,'close','기록 접기')}</div>
+    ${rows.length?recordList(rows,day):'<small>공부 기록이 없어요.</small>'}</section>`
+}
+function recordList(rows,day){
+  return rows.map(r=>`<div class="record line spread"><span>${clock(r.from)} – ${r.live?'측정 중':r.to===+date(shift(day,1))?'24:00:00':clock(r.to)}
+    <b>(<span ${r.live?'id="live"':''}>${duration(Math.max(0,r.to-r.from))}</span>)</b></span>
+    ${r.running?'':button('deleteRecord:'+r.index,icon('trash',18),'recordRemove','공부 기록 삭제')}</div>`).join('')
+}
+function removeRecord(i){
+  const entry=data.sessions[i]
+  if(!entry)return
+  if(!confirm(fmt(key(new Date(entry.start)),true)+' '+clock(entry.start)+' – '+clock(entry.end)+'\n이 측정 기록 전체를 삭제할까요?'))return
+  data.sessions.splice(i,1)
+  save();render()
+}
+function cellStyle(id){
+  const day=id.slice(0,10),h=+id.slice(11),t=data.tasks[id],lock=data.locked[id]
+  if(!t&&!lock)return ''
+  const join=other=>lock?data.locked[other]:t.group&&data.tasks[other]?.group===t.group
+  let cls=lock?'locked':'planned'
+  if(h>7&&join(day+'-'+(h-1)))cls+=' above'
+  if(h<(data.late?24:23)&&join(day+'-'+(h+1)))cls+=' below'
+  if(lock&&day!==sunday(day)&&join(shift(day,-1)+'-'+h))cls+=' beside'
+  return cls
+}
+function week(){
+  const dates=weekOf(selected),slots=planHours(data)
+  const carried=dates.flatMap(day=>agenda(data,day).rows.filter(t=>t.origin<day).map(t=>({...t,day})))
+  const tool=(action,name,symbol,active)=>`<button type="button" class="pill planTool" aria-pressed="${active}" data-do="${action}">${icon(symbol,16)}${name}</button>`
+  return frame('주간 일정',`<section class="glass panel weekPanel">
+    ${viewPicker(0)}
+    <div class="spread line bar"><h2>${fmt(dates[0])} – ${fmt(dates[6])}</h2>${arrows('weekMove','주')}</div>
+    <div class="line spread tools"><small>${blocking?'제외할 칸을 선택하세요.':linking?'같은 날의 칸을 이어서 선택하세요.':'빈칸을 눌러 일정을 입력하세요.'}</small>
+      <div class="line">${tool('chain','연속','chain',linking)}${tool('block','시간 제외','lock',blocking)}</div></div>
+    <div class="tableBox ${blocking?'excluding':linking?'linking':''}"><table><thead><tr><th>시간</th>${dates.map((d,i)=>`<th class="${d===today?'current':''}">${days[i]} <span>${+d.slice(8)}</span></th>`).join('')}</tr></thead>
+    <tbody>${slots.map(h=>`<tr><th>${timeLabel(h)}</th>${dates.map(d=>{
+      const id=d+'-'+h, task=data.tasks[id],locked=data.locked[id],cls=cellStyle(id)
+      const inactive=blocking?!!task:locked
+      const content=locked?icon('lock',17):cls.includes('above')?'':escapeHTML(task?.text||'')
+      return `<td data-slot="${id}" class="${cls}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
+    }).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr class="limit"><th>${data.late?'01:00':'00:00'}</th><td colspan="7"></td></tr>
+      <tr><th>합계</th>${dates.map(d=>`<td>${free(data,d)}시간</td>`).join('')}</tr></tfoot></table></div>
+    <footer class="weekTotal"><b>주 ${dates.reduce((n,d)=>n+free(data,d),0)}시간</b></footer>
+    ${carried.length?`<details><summary>이월된 일정 보기</summary>${carried.map(t=>button('editSlot:'+t.id,fmt(t.day)+' · '+escapeHTML(t.text),'task '+(t.done===t.day?'strike':''))).join('')}</details>`:''}
+    </section>`,'','backMonth','wide')
+}
+function slot(id){
+  if(blocking){
+    if(data.tasks[id])return
+    setExclusions([id],!!data.locked[id]);return
+  }
+  if(linking){linkSlots(id,id);return}
+  slotEditor(spanOf(data,id).ids)
+}
+function setExclusions(ids,erase){
+  for(const id of ids){
+    if(erase)delete data.locked[id]
+    else data.locked[id]=true
+  }
+  save()
+  // Update neighbours in place so a tap doesn't recreate or shrink the grid.
+  for(const cell of root.querySelectorAll('td[data-slot]')){
+    const id=cell.dataset.slot
+    if(data.tasks[id])continue
+    const cls=cellStyle(id)
+    if(cell.className===cls)continue
+    cell.className=cls
+    const button=cell.firstElementChild
+    button.innerHTML=data.locked[id]?icon('lock',17):''
+    button.setAttribute('aria-label',fmt(id.slice(0,10))+' '+timeLabel(+id.slice(11))+' '+(data.locked[id]?'제외됨':'일정 추가'))
+  }
+  const counts=weekOf(selected).map(day=>free(data,day))
+  root.querySelectorAll('tfoot tr:last-child td').forEach((cell,i)=>cell.textContent=counts[i]+'시간')
+  $('.weekTotal b').textContent='주 '+counts.reduce((total,n)=>total+n,0)+'시간'
+}
+function slotEditor(ids){
+  if(ids.some(id=>data.locked[id]))return
+  const id=ids[0],h=+id.slice(11),task=ids.map(id=>data.tasks[id]).find(Boolean)
+  const linked=task?.group&&ids.every(k=>data.tasks[k]?.group===task.group)
+  const editable=task&&(ids.length===1||linked)
+  modal(editable?'일정 편집':ids.length>1?'연속 일정':'새 일정',`<form id="slotForm" data-id="${id}" data-size="${ids.length}">
+    <label>${fmt(id.slice(0,10))} · ${timeLabel(h)} – ${timeLabel(h+ids.length)}
+    <input autofocus required maxlength="100" placeholder="무엇을 공부할까요?" id="taskText" value="${escapeHTML(task?.text||'')}"></label>
+    <div class="line">${editable?button('remove:'+id,'삭제'):''}${linked&&ids.length>1?button('unlink:'+id,'연속 해제','subtle'):''}
+    <button class="primary grow">저장</button></div></form>`)
+}
+function saveSlots(ids,text){
+  const previous=ids.map(id=>data.tasks[id])
+  const done=previous.every(t=>t?.text===text&&t.done)?previous.map(t=>t.done).sort().at(-1):null
+  const group=ids.length>1?crypto.randomUUID():null
+  for(const id of ids)data.tasks[id]={text,done,group}
+}
+function linkSlots(first,last){
+  const day=first.slice(0,10)
+  if(first===last){
+    if(!linkAnchor||!linkAnchor.startsWith(day)){
+      if(data.tasks[first]?.group){slotEditor(spanOf(data,first).ids);return}
+      linkAnchor=first
+      document.querySelectorAll('.anchor').forEach(el=>el.classList.remove('anchor'))
+      $('[data-slot="'+first+'"]')?.classList.add('anchor')
+      return
+    }
+    first=linkAnchor
+  }
+  linkAnchor=null
+  document.querySelectorAll('.anchor').forEach(el=>el.classList.remove('anchor'))
+  const a=spanOf(data,first),b=spanOf(data,last)
+  const start=Math.min(a.hour,b.hour),end=Math.max(a.end,b.end)
+  const ids=Array.from({length:end-start},(_,i)=>day+'-'+(start+i))
+  if(ids.some(id=>data.locked[id]))return toast('제외한 시간을 건너뛸 수 없어요.')
+  const titles=new Set(ids.map(id=>data.tasks[id]?.text).filter(Boolean))
+  if(titles.size>1)return toast('같은 이름의 일정만 연결할 수 있어요.')
+  if(titles.size && ids.every(id=>data.tasks[id])){
+    saveSlots(ids,[...titles][0]);save();render()
+  }else slotEditor(ids)
+}
+
+// Keep the table mounted while painting. Each pointer stroke has one operation,
+// even if it crosses an already selected cell or scrolls underneath the finger.
+function setupBrush(){
+  let drag=null,scrollTimer=null,ignoreClick=false
+  function paint(row,col){
+    const {rows,box,anchor,erase,seen}=drag
+    if(!box.isConnected||!rows[row]?.cells[col+1])return
+    if(linking){
+      col=anchor.col
+      box.querySelectorAll('.brush').forEach(c=>c.classList.remove('brush'))
+      for(let r=Math.min(anchor.row,row);r<=Math.max(anchor.row,row);r++)rows[r].cells[col+1].classList.add('brush')
+    }else{
+      const steps=Math.max(1,Math.abs(row-drag.row),Math.abs(col-drag.col))
+      for(let i=0;i<=steps;i++){
+        const r=Math.round(drag.row+(row-drag.row)*i/steps),c=Math.round(drag.col+(col-drag.col)*i/steps)
+        const cell=rows[r].cells[c+1],id=cell.dataset.slot
+        if(data.tasks[id])continue
+        seen.add(id)
+        cell.classList.add(erase?'erasing':'brush')
+      }
+    }
+    drag.row=row;drag.col=col
+  }
+  function update(advance=false){
+    const {box,rows,x,y}=drag
+    const head=box.querySelector('thead th').getBoundingClientRect().bottom
+    const foot=box.querySelector('tfoot tr:last-child th').getBoundingClientRect().top
+    const edge=y<head+14?-1:y>foot-14?1:0
+    if(edge&&advance)box.scrollTop+=edge*rows[drag.row].offsetHeight
+    const px=Math.max(rows[0].cells[1].getBoundingClientRect().left+2,Math.min(x,box.getBoundingClientRect().right-3))
+    const py=Math.max(head+3,Math.min(y,foot-3))
+    const cell=document.elementFromPoint(px,py)?.closest('[data-slot]')
+    if(cell)paint(cell.parentElement.sectionRowIndex,cell.cellIndex-1)
+    else if(y>foot-36)paint(rows.length-1,drag.col)
+    if(edge&&!scrollTimer)scrollTimer=setInterval(()=>update(true),245)
+    if(!edge){clearInterval(scrollTimer);scrollTimer=null}
+  }
+  root.addEventListener('pointerdown',e=>{
+    ignoreClick=false
+    if(!e.isPrimary||e.button!==0||page!=='week'||(!blocking&&!linking))return
+    const cell=e.target.closest('[data-slot]')
+    if(!cell||cell.firstElementChild.disabled)return
+    e.preventDefault()
+    const box=cell.closest('.tableBox'),anchor={row:cell.parentElement.sectionRowIndex,col:cell.cellIndex-1}
+    const id=cell.dataset.slot
+    drag={box,rows:box.querySelector('tbody').rows,anchor,...anchor,id,pointer:e.pointerId,erase:!!data.locked[id],seen:new Set(),x:e.clientX,y:e.clientY}
+    box.setPointerCapture(e.pointerId)
+    paint(anchor.row,anchor.col)
+  })
+  root.addEventListener('pointermove',e=>{
+    if(drag?.pointer!==e.pointerId)return
+    drag.x=e.clientX;drag.y=e.clientY;update()
+  })
+  function finish(e){
+    if(!drag||e.pointerId!==undefined&&e.pointerId!==drag.pointer)return
+    clearInterval(scrollTimer);scrollTimer=null
+    const {box,rows,id,row,col,seen,erase}=drag
+    drag=null
+    box.querySelectorAll('.brush,.erasing').forEach(c=>c.classList.remove('brush','erasing'))
+    if(e.type!=='pointerup'||!box.isConnected)return
+    ignoreClick=true
+    if(linking){linkSlots(id,rows[row].cells[col+1].dataset.slot);return}
+    setExclusions(seen,erase)
+  }
+  for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])window.addEventListener(event,finish)
+  root.addEventListener('click',e=>{
+    if(ignoreClick&&e.detail&&e.target.closest('.tableBox'))e.stopImmediatePropagation()
+    ignoreClick=false
+  },true)
+}
+function planAction(what,id){
+  switch(what){
+    case 'view':{
+      const day=page==='week'?selected:today.startsWith(month.slice(0,7))?today:month
+      marking=false
+      if(id==='0')go('week',day)
+      else{yearMode=id==='2';go('calendar',day)}
+      break
+    }
+    case 'year':month=+id?String(+month.slice(0,4)+Number(id))+'-01-01':civil.slice(0,7)+'-01';render();break
+    case 'pickMonth':yearMode=false;go('calendar',id);break
+    case 'mark':marking=!marking;render();break
+    case 'special':specialEditor(id);break
+    case 'unmark':delete data.special[id];marking=false;save();sheet.close();render();break
+    case 'chain':linking=!linking;blocking=false;linkAnchor=null;render();break
+    case 'block':blocking=!blocking;linking=false;linkAnchor=null;render();break
+    case 'editSlot':slotEditor(spanOf(data,id).ids);break
+    case 'remove':case 'unlink':
+      for(const k of spanOf(data,id).ids){
+        if(what==='remove')delete data.tasks[k]
+        else delete data.tasks[k].group
+      }
+      save();sheet.close();render();break
+    case 'deleteRecord':removeRecord(+id);break
+  }
+}
