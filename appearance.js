@@ -86,6 +86,9 @@ function positionHome(){
   }
   const wall=$('#app>.home .wall')
   if(!wall)return
+  const tabs=wall.parentElement.querySelector('.tabs')
+  if(screen>=2&&tabs)root.append(tabs)
+  if(screen<2&&root.querySelector(':scope > .tabs'))wall.parentElement.append(root.querySelector(':scope > .tabs'))
   const crop=cropFor(data,chosenIndex(data))
   paintWallpaper(wall,data,wallpaper,crop)
   const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)

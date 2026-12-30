@@ -218,7 +218,7 @@ function setupBrush(){
     const head=box.querySelector('thead th').getBoundingClientRect().bottom
     const foot=box.querySelector('tfoot tr:last-child th').getBoundingClientRect().top
     const edge=y<head+14?-1:y>foot-14?1:0
-    if(edge&&advance)box.scrollTop+=edge*rows[drag.row].offsetHeight
+    if(edge&&advance)rows[drag.row].parentElement.scrollTop+=edge*rows[drag.row].offsetHeight
     const px=Math.max(rows[0].cells[1].getBoundingClientRect().left+2,Math.min(x,box.getBoundingClientRect().right-3))
     const py=Math.max(head+3,Math.min(y,foot-3))
     const cell=document.elementFromPoint(px,py)?.closest('[data-slot]')

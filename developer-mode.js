@@ -278,13 +278,50 @@ document.addEventListener('DOMContentLoaded',()=>{
   applyDeveloperText()
 },{once:true})
 
+function makeDeveloperPanelMovable(panel,handle){
+  let drag=null,position=null
+  const moveTo=(x,y)=>{
+    const {width,height}=panel.getBoundingClientRect()
+    position={
+      x:Math.max(8,Math.min(x,innerWidth-width-8)),
+      y:Math.max(8,Math.min(y,innerHeight-height-8))
+    }
+    Object.assign(panel.style,{left:position.x+'px',top:position.y+'px',right:'auto',bottom:'auto'})
+  }
+  handle.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0)return
+    const rect=panel.getBoundingClientRect()
+    drag={id:event.pointerId,x:event.clientX-rect.left,y:event.clientY-rect.top}
+    handle.setPointerCapture(event.pointerId)
+  })
+  handle.addEventListener('pointermove',event=>{
+    if(drag?.id===event.pointerId)moveTo(event.clientX-drag.x,event.clientY-drag.y)
+  })
+  handle.addEventListener('lostpointercapture',()=>{drag=null})
+  handle.addEventListener('keydown',event=>{
+    const offset={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key]
+    if(!offset)return
+    event.preventDefault()
+    const {left,top}=panel.getBoundingClientRect()
+    moveTo(left+offset[0],top+offset[1])
+  })
+  const keepVisible=()=>{if(position)moveTo(position.x,position.y)}
+  const observer=new ResizeObserver(keepVisible)
+  observer.observe(panel)
+  window.addEventListener('resize',keepVisible)
+  return ()=>{
+    observer.disconnect()
+    window.removeEventListener('resize',keepVisible)
+  }
+}
+
 function openLiveDeveloper(trigger){
   if(!trigger.isConnected||!trigger.closest('.adminSettings')?.open||liveDeveloper)return
   const panel=document.createElement('aside')
   liveDeveloper=panel
   panel.id='liveDeveloper'
   panel.setAttribute('aria-label','개발자 모드')
-  panel.innerHTML=`<header><h2>개발자 모드</h2><button type="button" id="liveClose" aria-label="개발자 모드 닫기">닫기</button></header>
+  panel.innerHTML=`<header><h2><button type="button" id="liveMove" title="드래그하거나 방향키로 위치 조정">개발자 모드 ${icon('move',16)}</button></h2><button type="button" id="liveClose" aria-label="개발자 모드 닫기">닫기</button></header>
     <details open><summary>앱 화면</summary>
       <div class="liveRoutes">${Object.entries(liveDeveloperScreens).map(([id,label])=>
         `<button type="button" data-dev-page="${id}">${label}</button>`).join('')}
@@ -304,6 +341,7 @@ function openLiveDeveloper(trigger){
   const find=id=>panel.querySelector('#'+id)
   const pick=find('livePick'),input=find('liveText'),saveText=find('liveSave'),restore=find('liveRestore'),status=find('liveStatus')
   const actions=find('liveActions')
+  const stopMoving=makeDeveloperPanelMovable(panel,find('liveMove'))
   const targetSelector='h1,h2,h3,h4,label,button,summary,p,small,b,strong,span'
   let target=null,picking=false,highlight=null
   const active=()=>liveDeveloper===panel&&panel.isConnected
@@ -395,6 +433,7 @@ function openLiveDeveloper(trigger){
     root.removeEventListener('pointerover',move)
     root.removeEventListener('click',choose,true)
     actionObserver.disconnect()
+    stopMoving()
     panel.remove()
     liveDeveloper=null
   })

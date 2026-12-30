@@ -131,7 +131,10 @@ function adaptGlass(box,colors,ratio,crop){
   const region=photoSampler(frame,colors,ratio,crop)
   const scene=region(frame)
   box.style.setProperty('--scene',scene.tint)
-  for(const control of box.querySelectorAll('.countdown,.rail,.sideLines')){
+  const controls=[...box.querySelectorAll('.countdown,.rail,.sideLines')]
+  const dock=box.parentElement===root&&root.querySelector(':scope > .tabs')
+  if(dock)controls.push(dock)
+  for(const control of controls){
     const {light,tint,range}=region(control.getBoundingClientRect())
     control.classList.toggle('on-dark',light<131)
     control.style.setProperty('--local',tint)
@@ -685,13 +688,13 @@ function preview(){
 }
 
 function render(){
-  const top=$('.tableBox')?.scrollTop, x=$('.tableBox')?.scrollLeft
+  const top=$('.tableBox tbody')?.scrollTop
   clearUrls();theme(data)
   root.innerHTML=({home,calendar,week,timer,stats,notes,subject,settings})[page]()
   positionHome()
   if(page==='settings')preview()
   if(page==='subject')showNotes().catch(fail)
-  if(page==='week'&&top!=null) $('.tableBox').scrollTo(x,top)
+  if(page==='week'&&top!=null) $('.tableBox tbody').scrollTop=top
 }
 function fail(e){console.error(e);toast('저장 공간과 브라우저 권한을 확인해 주세요.')}
 let lastPage='home'
