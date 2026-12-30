@@ -250,6 +250,7 @@ function go(to,arg){
   page=to
   render()
   window.scrollTo(0,0)
+  document.body.classList.remove('pageScrolled')
 }
 function frame(title,body,action='',back='home',cls='',picker=''){
   return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div>${picker}<div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
@@ -1017,15 +1018,26 @@ setInterval(tick,500)
 let introRun=0
 const splash=$('#splash')
 window.addEventListener('resize',resizeApp)
+window.addEventListener('scroll',()=>{
+  document.body.classList.toggle('pageScrolled',page!=='home'&&window.scrollY>8)
+},{passive:true})
 function syncIntroWall(){
   const layer=$('#splash .intro-wall')
   const config=draft||data,src=draft?draft.wall:wallpaper
   const crop=cropFor(config,chosenIndex(config))
   paintWallpaper(layer,config,src,crop)
-  const region=photoSampler(layer.getBoundingClientRect(),src?(draft?.palette||palette):stock(config).palette,src?config.ratio:stock(config).ratio,crop)
+  const frame=layer.getBoundingClientRect()
+  if(!frame.width||!frame.height)return
+  const region=photoSampler(frame,src?(draft?.palette||palette):stock(config).palette,src?config.ratio:stock(config).ratio,crop)
+  const {rgb}=region({left:frame.left,top:frame.bottom-4,width:frame.width,height:4})
+  const canvas=document.documentElement.style
+  canvas.setProperty('--intro-bottom','rgb('+rgb.join(', ')+')')
+  canvas.setProperty('--intro-wall-image',layer.style.backgroundImage)
+  canvas.setProperty('--intro-wall-position',layer.style.backgroundPosition)
+  canvas.setProperty('--intro-wall-size',layer.style.backgroundSize)
   const tint=colorInfo(config.launchColor||introHex[config.theme]).light
   const dark=region(splash.querySelector('strong').getBoundingClientRect()).light/255*.43+tint*.57<.47
-  document.documentElement.style.setProperty('--launch-ink',dark?'white':'#251651')
+  canvas.setProperty('--launch-ink',dark?'white':'#251651')
 }
 async function playIntro(){
   const run=++introRun

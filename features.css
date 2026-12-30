@@ -10,6 +10,21 @@ html:has(#app>.home){
   background-repeat:no-repeat
 }
 body:has(#app>.home){background:none}
+html:has(#splash:not([hidden])){
+  background-color:color-mix(in srgb,var(--launch,#e3d9ff) 68%,var(--intro-bottom,#cdc2ef));
+  background-image:var(--intro-tint),var(--intro-wall-image,url(lake.png));
+  background-position:0 0,var(--intro-wall-position,center);
+  background-size:100% 100%,var(--intro-wall-size,cover);
+  background-repeat:no-repeat
+}
+body:has(#splash:not([hidden])){background:transparent}
+#scrollEdge{display:none}
+body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scrollEdge{
+  display:block;position:fixed;inset:0 0 auto;z-index:4;pointer-events:none;
+  height:calc(env(safe-area-inset-top,0px) + 10px);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  -webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)
+}
 #app:has(>.home){position:fixed;inset:0;width:auto;height:auto}
 #app.tablet:has(>.home){container-type:normal;overflow:visible}
 #app.tablet>.home{container-type:size}
@@ -83,6 +98,7 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 /* Keep tablet navigation independent of the wallpaper's blur layer during rotation. */
 #app.tablet:has(>.home)>.tabs{
   --base:white;--ink-base:#17161c;
+  position:absolute;top:auto;bottom:0;
   color:var(--ink-base);
   -webkit-backdrop-filter:none;backdrop-filter:none;
   background:color-mix(in srgb,color-mix(in srgb,var(--base,white) 90%,var(--local,var(--soft))) 74%,transparent)

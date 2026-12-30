@@ -1,2 +1,2 @@
 'use strict'
-const schedulerRelease='1.0.2.17'
+const schedulerRelease='1.0.2.18'

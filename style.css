@@ -39,7 +39,8 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 }
 .intro-wall{position:absolute;inset:0;z-index:-2;background:var(--soft) url(lake.png) center 48%/cover no-repeat;
   filter:hue-rotate(var(--rotate))}
-#splash::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent),color-mix(in srgb,var(--launch,#e3d9ff) 68%,transparent))}
+:root{--intro-tint:linear-gradient(160deg,color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent),color-mix(in srgb,var(--launch,#e3d9ff) 68%,transparent))}
+#splash::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--intro-tint)}
 .releaseStamp{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;font:600 13px/1.2 ui-monospace,monospace;letter-spacing:.06em}
 .releaseStamp span{font-size:10px;letter-spacing:.2em;border-right:1px solid currentColor;padding-right:10px}
 #splash.play .releaseStamp{animation:softIn .55s .25s both}
