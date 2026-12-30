@@ -166,6 +166,7 @@ function modal(title,html,drawer=false,focusDialog=false){
   if(!sheet.open){
     if(drawer){
       sheet.show()
+      sheet.focus({preventScroll:true})
       // Animate only on entry. Checking a task updates the open sheet in place.
       const quiet=reducedMotion()
       opening=sheet.animate([
@@ -288,7 +289,7 @@ function agendaDialog(){
   modal(menu.today,`<div class="line spread"><b>${fmt(today)}</b><span>${count} / ${rows.length} 완료 · ${percent}%</span></div>
     <progress max="100" value="${percent}"></progress>
     ${rows.map(t=>button('check:'+t.id,`<span class="check">${t.done?icon('done',15):''}</span><span>${escapeHTML(t.text)}<small>${t.origin===today?'':fmt(t.origin)+' · 이월 · '}${slotTimes(t.ids)}</small></span>`,'task '+(t.done?'checked':''))).join('')||empty('today','예정된 일정이 없어요.')}
-    ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}`,true)
+    ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}`,true,true)
   sheet.scrollTop=y
 }
 function arrows(action,label){
@@ -653,6 +654,15 @@ function updateDrag(e){
 sheet.addEventListener('pointermove',updateDrag)
 sheet.addEventListener('pointerup',updateDrag)
 sheet.addEventListener('lostpointercapture',e=>{fingers.delete(e.pointerId);drag=gesture()})
+// Keep native page zoom separate from the photo editor's pointer gestures.
+window.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false})
+window.addEventListener('gesturechange',e=>e.preventDefault(),{passive:false})
+window.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey)e.preventDefault()
+},{passive:false})
+window.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&['+','=','-','0'].includes(e.key))e.preventDefault()
+})
 sheet.addEventListener('keydown',e=>{
   if(e.target.id!=='movePhoto'||!e.key.startsWith('Arrow'))return
   e.preventDefault()
@@ -1019,7 +1029,7 @@ function syncIntroWall(){
 }
 async function playIntro(){
   const run=++introRun
-  splash.classList.remove('play','ready')
+  splash.classList.remove('play','ready','paused')
   splash.hidden=false
   await Promise.race([readyWall,new Promise(resolve=>setTimeout(resolve,900))])
   if(run!==introRun)return
@@ -1040,7 +1050,11 @@ async function playIntro(){
   }))
 }
 document.addEventListener('visibilitychange',()=>splash.classList.toggle('paused',document.hidden))
-splash.addEventListener('click',()=>{++introRun;splash.hidden=true})
+splash.addEventListener('click',()=>{
+  if(splash.hasAttribute('data-resetting'))return
+  ++introRun
+  splash.hidden=true
+})
 const readyWall=loadWallpaper().then(()=>{if(!splash.hidden)syncIntroWall()}).catch(fail)
 const gifReady=loadGif().catch(fail)
 if(data.intro)playIntro()

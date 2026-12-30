@@ -556,13 +556,23 @@ async function loadTheme(id){
 }
 async function resetApp(){
   if(!confirm('모든 일정, 공부 기록, 오답노트, 사진, 테마와 설정을 삭제하고 처음 상태로 되돌릴까요? 이 작업은 취소할 수 없습니다.'))return
-  const conn=await dbReady
-  await new Promise((resolve,reject)=>{
-    const tx=conn.transaction(['notes','media'],'readwrite')
-    for(const name of ['notes','media'])tx.objectStore(name).clear()
-    tx.oncomplete=resolve
-    tx.onabort=()=>reject(tx.error)
-  })
-  localStorage.removeItem(storageKey)
-  location.reload()
+  ++introRun
+  splash.setAttribute('data-resetting','')
+  splash.classList.remove('play','ready','paused')
+  splash.hidden=false
+  try{
+    const conn=await dbReady
+    await new Promise((resolve,reject)=>{
+      const tx=conn.transaction(['notes','media'],'readwrite')
+      for(const name of ['notes','media'])tx.objectStore(name).clear()
+      tx.oncomplete=resolve
+      tx.onabort=()=>reject(tx.error)
+    })
+    localStorage.removeItem(storageKey)
+    location.reload()
+  }catch(error){
+    splash.hidden=true
+    splash.removeAttribute('data-resetting')
+    throw error
+  }
 }

@@ -3,12 +3,12 @@
   --accent:hsl(var(--h) 61% 55%);--soft:hsl(var(--h) 100% 95%);--border:hsl(var(--h) 30% 54% / .17);
   --shadow:0 12px 38px hsl(var(--h) 40% 48% / .1),0 2px 8px hsl(var(--h) 40% 48% / .06);
   font:16px/1.48 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
-  color:var(--ink);letter-spacing:-.035em; -webkit-text-size-adjust:100%; background:var(--soft)
+  color:var(--ink);letter-spacing:-.035em; -webkit-text-size-adjust:100%; background:var(--soft);touch-action:pan-x pan-y
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100dvh;background:hsl(var(--h) 26% 97%)}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;min-width:0}
-button,.upload{cursor:pointer;touch-action:manipulation}
+button,.upload{cursor:pointer;touch-action:pan-x pan-y}
 button{border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;padding:0;transition:background-color .2s,box-shadow .2s,filter .16s}
 button:disabled{cursor:default}
 button:not(:disabled):active,.upload:active{filter:brightness(.91)}
@@ -38,7 +38,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   color:var(--launch-ink,var(--ink))
 }
 .intro-wall{position:absolute;inset:0;z-index:-2;background:var(--soft) url(lake.png) center 48%/cover no-repeat;
-  filter:hue-rotate(var(--rotate)) blur(clamp(12px,3cqmin,32px))}
+  filter:hue-rotate(var(--rotate))}
 #splash::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent),color-mix(in srgb,var(--launch,#e3d9ff) 68%,transparent))}
 .releaseStamp{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;font:600 13px/1.2 ui-monospace,monospace;letter-spacing:.06em}
 .releaseStamp span{font-size:10px;letter-spacing:.2em;border-right:1px solid currentColor;padding-right:10px}
@@ -242,7 +242,7 @@ dialog.drawer{
   border-radius:30px 0 0 30px;border-right:0;
   padding:max(26px,calc(env(safe-area-inset-top) + 12px)) max(22px,calc(env(safe-area-inset-right) + 12px)) 28px 22px;
   background:linear-gradient(160deg,#fffffff5,hsl(var(--h) 80% 97% / .91));box-shadow:-14px 0 60px #20133824;
-  -webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);touch-action:pan-y
+  -webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-y
 }
 #app>:is(.page,.home)::after{
   content:"";position:fixed;inset:0 0 calc(var(--bar-height) + var(--safe-bottom));z-index:2;

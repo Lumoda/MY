@@ -101,7 +101,7 @@ function week(){
       const inactive=blocking?!!task:locked
       const span=task?.group?spanOf(data,id):null
       const center=span?span.hour+Math.floor((span.end-span.hour-1)/2):h
-      const content=locked?icon(locked==='rest'?'clock':'lock',17):task&&h===center?`<span class="slotText${span&&(span.end-span.hour)%2===0?' betweenRows':''}">${escapeHTML(task.text)}</span>`:''
+      const content=locked?icon(locked==='rest'?'clock':'lock',17):task&&h===center?`<span class="slotText">${escapeHTML(task.text)}</span>`:''
       return `<td data-slot="${id}" class="${cls}${linkSelection.has(id)?' anchor':''}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} ${linking?`aria-pressed="${linkSelection.has(id)}"`:''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked==='rest'?'휴식':locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
     }).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><th aria-label="공부 가능 시간"></th>${dates.map(d=>`<td>${free(data,d)}시간</td>`).join('')}</tr></tfoot></table></div>
