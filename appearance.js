@@ -67,6 +67,11 @@ function positionHome(){
   root.classList.add('touch')
   root.classList.toggle('phone',screen===1)
   root.classList.toggle('tablet',screen>=2)
+  if(screen>=2){
+    const viewport=document.documentElement
+    root.style.setProperty('--tablet-layout-height',viewport.clientHeight+'px')
+    root.style.setProperty('--tablet-safe-bottom',getComputedStyle(viewport).getPropertyValue('--safe-bottom'))
+  }
   const shared=page!=='home'&&data.allPages
   document.body.classList.toggle('wallEverywhere',shared)
   const back=$('#backdrop')
@@ -218,10 +223,13 @@ function positionTodo(home){
   paintTodo(area,data.todo.layout)
 }
 
-let resizeFrame
+let resizeFrame,tabletResizeTimer,tabletResizeLimit=Infinity
 function resizeApp(){
   cancelAnimationFrame(resizeFrame)
-  resizeFrame=requestAnimationFrame(()=>{
+  clearTimeout(tabletResizeTimer)
+  const update=()=>{
+    tabletResizeLimit=Infinity
+    root.style.removeProperty('--tablet-rotation-limit')
     positionHome()
     if(!splash.hidden)syncIntroWall()
     if(page==='settings')stylePreviews()
@@ -229,7 +237,16 @@ function resizeApp(){
       if(cropMode==='auto'&&deviceIndex!==screenIndex())cropDialog(screenIndex(),'auto')
       else drawCrop()
     }
-  })
+  }
+  if(root.classList.contains('tablet')||screenIndex()>=2){
+    // Safari emits intermediate viewport sizes during rotation. Crop once after the burst.
+    const height=document.documentElement.clientHeight
+    if(height>0){
+      tabletResizeLimit=Math.min(tabletResizeLimit,height)
+      root.style.setProperty('--tablet-rotation-limit',tabletResizeLimit+'px')
+    }
+    tabletResizeTimer=setTimeout(()=>{resizeFrame=requestAnimationFrame(update)},220)
+  }else resizeFrame=requestAnimationFrame(update)
 }
 
 const quickNames={dark:'다크 모드',music:'음악',study:'오늘 공부 시간',date:'오늘 날짜',device:'기기 상태'}

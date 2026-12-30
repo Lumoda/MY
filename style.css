@@ -179,7 +179,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   .home .glass{background:var(--base);color:var(--ink-base)}
 }
 /* Planner and records */
-.page{width:min(100% - 48px,1040px);margin:auto;padding:max(32px,env(safe-area-inset-top)) 0 calc(36px + env(safe-area-inset-bottom))}
+.page{width:min(100% - 48px,1040px);margin:auto;padding:max(38px,calc(env(safe-area-inset-top,0px) + 14px)) 0 calc(36px + env(safe-area-inset-bottom))}
 .page.wide{width:min(100% - 48px,1200px)}
 .page>header{margin:0 0 26px}
 .panel{padding:clamp(22px,3vw,40px);border-radius:32px}
@@ -358,7 +358,7 @@ progress::-webkit-progress-value{background:var(--accent)}
 .switch input{width:24px;height:24px;accent-color:var(--accent);margin:0}
 #toast:not(:empty){position:fixed;inset:auto auto 4vh 50%;margin:0;border:none;translate:-50% 0;background:var(--ink);color:white;padding:12px 20px;border-radius:24px;z-index:4;max-width:90vw;width:max-content;pointer-events:none}
 @media(max-width:680px){
- .page,.page.wide{width:calc(100% - 20px);padding-top:max(18px,env(safe-area-inset-top))}
+ .page,.page.wide{width:calc(100% - 20px);padding-top:max(22px,calc(env(safe-area-inset-top,0px) + 14px))}
  .page>header{padding:0 6px;margin-bottom:18px}
  .page>header>div,.line{gap:7px}
  .panel,dialog{padding:18px;border-radius:22px}

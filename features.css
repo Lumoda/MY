@@ -11,15 +11,28 @@ html:has(#app>.home){
 }
 body:has(#app>.home){background:none}
 #app:has(>.home){position:fixed;inset:0;width:auto;height:auto}
+#app.tablet{--tablet-bottom:min(100svh,var(--tablet-layout-height,100svh),var(--tablet-rotation-limit,100svh))}
+#app.tablet:has(>.home){bottom:auto;height:var(--tablet-bottom)}
+#app.tablet>.tabs{
+  top:calc(var(--tablet-bottom) - var(--bar-height) - var(--tablet-safe-bottom,0px));
+  bottom:auto
+}
+#app.tablet>.tabs,#app.tablet>.home>.tabs{padding-bottom:var(--tablet-safe-bottom,0px)}
 #app>.home{overscroll-behavior:none;background:#777098 var(--home-fill,url(lake.png)) center/cover no-repeat}
 #app>.home .wall::before{display:none}
 #app>.home>.mist{
   --edge:clamp(12px,2.5cqmin,24px);
   --edges:linear-gradient(to right,#000,transparent var(--edge),transparent calc(100% - var(--edge)),#000),
     linear-gradient(to bottom,#000,transparent calc(env(safe-area-inset-top,0px) + var(--edge)));
-  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
   background:transparent
 }
+#app>.home>.mist::before{
+  content:"";position:absolute;inset:0;
+  background:var(--home-fill,url(lake.png)) var(--home-position,center)/var(--home-size,cover) no-repeat;
+  filter:blur(3px)
+}
+#app>.home>.wall.lake+.mist::before{filter:blur(3px) hue-rotate(var(--rotate))}
 #app>.home .wall,.device .wall,#backdrop{background-repeat:no-repeat;image-rendering:auto;overflow:hidden}
 .wall:not(.lake){filter:none}
 .wall:not(.lake)::before{display:none}
@@ -280,7 +293,7 @@ body:has(.gifLayer.placing){overflow:hidden}
 @keyframes orbit{to{transform:rotate(360deg)}}
 @media(max-width:900px){.yearGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:901px) and (max-height:1030px){
-  #app .page:has(.yearGrid){padding-top:max(12px,env(safe-area-inset-top));padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px);width:min(100% - 48px,1200px)}
+  #app .page:has(.yearGrid){padding-top:max(20px,calc(env(safe-area-inset-top,0px) + 14px));padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px);width:min(100% - 48px,1200px)}
   .page:has(.yearGrid)>header{margin-bottom:10px}
   .calendarPanel:has(.yearGrid){position:relative;padding:16px 3.2%}
   .calendarPanel:has(.yearGrid) .viewPicker{position:absolute;top:18px;left:50%;translate:-50% 0;width:28%}

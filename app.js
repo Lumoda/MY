@@ -155,9 +155,10 @@ function theme(config){
   document.documentElement.classList.toggle('nightMode',!!config.dark)
 }
 
-function modal(title,html,drawer=false){
+function modal(title,html,drawer=false,focusDialog=false){
   sheet.classList.toggle('drawer',drawer)
   sheet.setAttribute('aria-label',title)
+  sheet.toggleAttribute('autofocus',focusDialog)
   sheet.innerHTML=`<header><h2>${title}</h2>${circle('close','close','닫기')}</header>${html}`
   if(!sheet.open){
     if(drawer){
@@ -274,10 +275,8 @@ function home(exam=data.exam,device=null){
 }
 function examDialog(){
   modal('수능 D-Day',`<form id="examForm"><label>수능 시험일<input required type="date" id="target" min="2000-01-01" max="2099-12-31" value="${data.exam}"></label>
-    <div class="line">${button('set:2027-11-18','2028학년도') }${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`)
-  const heading=sheet.querySelector('h2')
-  heading.tabIndex=-1
-  heading.focus({preventScroll:true})
+    <div class="line">${button('set:2027-11-18','2028학년도') }${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`,false,true)
+  sheet.focus({preventScroll:true})
 }
 function agendaDialog(){
   const {rows,count}=agenda(data,today)
