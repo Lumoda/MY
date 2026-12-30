@@ -18,10 +18,43 @@ html:has(#splash:not([hidden])){
   background-repeat:no-repeat
 }
 body:has(#splash:not([hidden])){background:transparent}
+/* Only an installed Apple web app needs an opaque, hit-testable top edge.
+   The existing header padding already clears it. Reserve it once in the photo frame. */
+:root{--edge-top:0px}
+#iosEdge{display:none}
+:root.iosStandalone{--edge-top:max(12px,env(safe-area-inset-top,0px))}
+.iosStandalone #iosEdge{
+  display:block;position:fixed;inset:0 0 auto;height:var(--edge-top);z-index:21;
+  background-color:inherit
+}
+.iosStandalone body:has(#app>.home) #iosEdge{background-color:var(--home-edge,#c2b7e9)}
+.iosStandalone .wallEverywhere #iosEdge{
+  --edge-tint:color-mix(in srgb,var(--surface) 46%,transparent);
+  background-color:color-mix(in srgb,var(--surface) 46%,var(--home-edge,#c2b7e9))
+}
+.iosStandalone.nightMode .wallEverywhere #iosEdge{
+  --edge-tint:color-mix(in srgb,#111015 58%,transparent);
+  background-color:color-mix(in srgb,#111015 58%,var(--home-edge,#c2b7e9))
+}
+.iosStandalone body:has(#splash:not([hidden])) #iosEdge{
+  --edge-photo:var(--intro-edge-photo,none);
+  --edge-tint:color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent);
+  background-color:color-mix(in srgb,var(--launch,#e3d9ff) 47%,var(--intro-edge,#c2b7e9))
+}
+.iosStandalone body:is(.wallEverywhere,:has(#app>.home,#splash:not([hidden]))) #iosEdge::after,
+.iosStandalone .device .home::before{
+  content:"";position:absolute;inset:0 0 auto;height:var(--edge-top);pointer-events:none;
+  background:linear-gradient(var(--edge-tint,transparent),var(--edge-tint,transparent)),var(--edge-photo,none);
+  transform:scaleY(-1);
+  --fade:linear-gradient(#000 35%,transparent calc(100% - var(--edge-solid,3px)));
+  -webkit-mask-image:var(--fade);mask-image:var(--fade)
+}
+.iosStandalone body:has(#backdrop.lake) #iosEdge::after,
+.iosStandalone .device .home:has(.wall.lake)::before{filter:hue-rotate(var(--rotate))}
 #scrollEdge{display:none}
 body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scrollEdge{
   display:block;position:fixed;inset:0 0 auto;z-index:4;pointer-events:none;
-  height:calc(env(safe-area-inset-top,0px) + 10px);
+  top:var(--edge-top);height:10px;
   -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   -webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)
 }
@@ -36,6 +69,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
 }
 #app.tablet.resizing>.tabs,#app.tablet.resizing>.home>.tabs{padding-bottom:var(--tablet-safe-bottom,0px)}
 #app>.home{overscroll-behavior:none;background:transparent}
+#app>.home .countdown{top:calc(var(--space) + max(var(--edge-top),env(safe-area-inset-top,0px)))}
 #app>.home>.wall{visibility:hidden}
 #app>.home .wall::before{display:none}
 #app>.home>.mist{
@@ -58,7 +92,7 @@ body:has(#splash:not([hidden]),.drawer[open]) #app>.home>.mist{visibility:hidden
 body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 #backdrop{position:fixed;inset:0;pointer-events:none;background-color:var(--soft)}
 #backdrop.wallHidden{opacity:0}
-#backdrop.homeWall{min-height:100dvh;background-color:transparent}
+#backdrop,.intro-wall,#app>.home>.mist,.home>.wall{top:var(--edge-top)}
 #backdrop.homeWall::after{display:none}
 #backdrop::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 46%,transparent)}
 .nightMode #backdrop::after{background:color-mix(in srgb,#111015 58%,transparent)}
@@ -100,14 +134,14 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 .nightMode :is(.panel.glass,.folder.glass,.entry.glass,dialog,dialog.drawer,.ring,.segments button.chosen){background:var(--surface);border-color:var(--border);box-shadow:0 1px 7px #07050926}
 .nightMode #app>.tabs{color:var(--ink);box-shadow:inset 0 1px 0 #ffffff1a}
 /* Keep tablet navigation independent of the wallpaper's blur layer during rotation. */
-#app.tablet:has(>.home)>.tabs{
+#app.tablet:has(>.home)>.tabs,.device:is(.d2,.d3) .home .rail.tabs{
   --base:white;--ink-base:#17161c;
   position:absolute;top:auto;bottom:0;
   color:var(--ink-base);
   -webkit-backdrop-filter:none;backdrop-filter:none;
   background:color-mix(in srgb,color-mix(in srgb,var(--base,white) 90%,var(--local,var(--soft))) 74%,transparent)
 }
-#app.tablet:has(>.home)>.tabs.on-dark{--base:#141318;--ink-base:white}
+#app.tablet:has(>.home)>.tabs.on-dark,.device:is(.d2,.d3) .home .rail.tabs.on-dark{--base:#141318;--ink-base:white}
 #app.tablet>.tabs::before{
   content:"";position:absolute;inset:100% 0 auto;height:env(safe-area-inset-bottom,0px);
   background:inherit;pointer-events:none
@@ -126,6 +160,9 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 .nightMode .paletteGroup:first-child .swatch{color:white}
 
 /* A single preview always uses the viewport's actual crop and aspect ratio. */
+.device .home{background-color:var(--preview-edge,var(--soft))}
+.device .home>.wall::before{display:none}
+.device .home>.mist{display:none}
 .previews>.currentDevice:only-child{flex:none;width:min(100%,calc(31dvh * var(--shape)),510px)}
 .previews .coverBtn{display:block;position:absolute;inset:0;width:100%;border-radius:10px}
 .prefs .cropAction,.prefs .custom.previews~.cropAction{display:flex;justify-content:center;margin:6px 0 0}
@@ -297,7 +334,8 @@ body:has(.gifLayer.placing){overflow:hidden}
 .tableBox{display:flex;overflow:hidden}
 .tableBox>table{display:flex;flex:1;min-width:0;flex-direction:column;max-height:inherit}
 .tableBox :is(thead,tbody,tfoot){display:block}
-.tableBox tbody{min-height:0;overflow-y:auto;overscroll-behavior:none;scrollbar-width:none}
+.tableBox tbody{min-height:0;overflow:hidden auto;overscroll-behavior:none;scrollbar-width:none;touch-action:pan-y}
+.tableBox tbody th{touch-action:pan-y;cursor:ns-resize}
 .tableBox tbody::-webkit-scrollbar{display:none}
 .tableBox tr{display:grid;grid-template-columns:var(--week-hour-width,66px) repeat(7,minmax(0,1fr))}
 .tableBox :is(th,td){display:flex;align-items:center;justify-content:center;text-align:center}
@@ -312,7 +350,8 @@ body:has(.gifLayer.placing){overflow:hidden}
 .tableBox .slotText{max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tableBox td button:active{filter:none}
 .month .day:active{filter:none;background-color:color-mix(in srgb,var(--accent) 12%,var(--surface))}
-.tableBox:is(.excluding,.linking) tbody,.tableBox:is(.excluding,.linking) tbody button{touch-action:none}
+/* Leave the hour column available for native scrolling in every tool. */
+.tableBox:is(.excluding,.linking) :is(td[data-slot],td[data-slot] button){touch-action:none}
 .tableBox .locked{background:var(--excluded)}
 .tableBox td.locked button,.tableBox:is(.excluding,.linking) td button:hover{background:none}
 .tableBox td:has(+.beside),.tableBox td.below{border-color:transparent}

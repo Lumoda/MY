@@ -126,7 +126,7 @@ function photoSampler(frame,colors,ratio,crop){
 }
 function adaptGlass(box,colors,ratio,crop){
   if(!box || !colors)return
-  const frame=box.getBoundingClientRect()
+  const frame=box.querySelector('.wall').getBoundingClientRect()
   if(!frame.width || !frame.height)return
   const region=photoSampler(frame,colors,ratio,crop)
   const scene=region(frame)
@@ -563,13 +563,15 @@ async function saveGifs(){
     submit.disabled=false
   }
 }
-function positionPhoto(el,crop,ratio){
-  if(!el)return
-  // Compute against layout size, independent of the short orientation transition.
-  const rect=photoRect({width:el.clientWidth,height:el.clientHeight},ratio,crop)
-  el.style.backgroundPosition=`${rect.x}px ${rect.y}px`
-  el.style.backgroundSize=`${rect.width}px ${rect.height}px`
-  return rect
+function positionPhoto(el,crop,ratio,frame){
+  // Project the full-size crop onto the thumbnail without rounding its edges.
+  const box=el.getBoundingClientRect()
+  const rect=photoRect(frame||box,ratio,crop)
+  const sx=frame?box.width/frame.width:1,sy=frame?box.height/frame.height:1
+  const x=rect.x*sx,y=rect.y*sy,width=rect.width*sx,height=rect.height*sy
+  el.style.backgroundPosition=`${x}px ${y}px`
+  el.style.backgroundSize=`${width}px ${height}px`
+  return {x,y,width,height,z:rect.z}
 }
 
 let working,deviceIndex,cropMode,drag
@@ -589,12 +591,9 @@ function cropDialog(index,mode=draft.deviceMode){
 }
 function drawCrop(){
   const c=working[deviceIndex]
-  $('#movePhoto').style.setProperty('--shape',previewShape(deviceIndex))
-  fitPreview($('#movePhoto'))
-  const rect=paintWallpaper($('#movePhoto .wall'),draft,draft.wall,c)
+  const rect=paintPreview($('#movePhoto'),c,deviceIndex)
   $('#movePhoto').classList.toggle('atX',c.x===50)
   $('#movePhoto').classList.toggle('atY',c.y===50)
-  adaptGlass($('#movePhoto .home'),draft.palette,draft.ratio,c)
   $('#zoom').value=rect.z
   $('.zoom output').textContent=Math.round(rect.z)+'%'
 }
@@ -611,7 +610,7 @@ function movePhoto(frame,width,x,y){
   drawCrop()
 }
 function scalePhoto(value,origin,target=origin){
-  const c=working[deviceIndex],box=$('#movePhoto .home').getBoundingClientRect()
+  const c=working[deviceIndex],box=$('#movePhoto .wall').getBoundingClientRect()
   const {width,x,y,z}=photoRect(box,draft.ratio,c)
   c.fit=false;c.z=boundZoom(value)
   const k=c.z/z
@@ -646,7 +645,7 @@ function updateDrag(e){
   const p=gesture()
   if(drag.d && p.d)scalePhoto(+$('#zoom').value*p.d/drag.d,drag,p)
   else if(p.x!==drag.x||p.y!==drag.y){
-    const frame=$('#movePhoto .home').getBoundingClientRect()
+    const frame=$('#movePhoto .wall').getBoundingClientRect()
     const {x,y,width}=photoRect(frame,draft.ratio,working[deviceIndex])
     movePhoto(frame,width,x+p.x-drag.x,y+p.y-drag.y)
   }
@@ -667,7 +666,7 @@ window.addEventListener('keydown',e=>{
 sheet.addEventListener('keydown',e=>{
   if(e.target.id!=='movePhoto'||!e.key.startsWith('Arrow'))return
   e.preventDefault()
-  const frame=e.target.getBoundingClientRect()
+  const frame=$('#movePhoto .wall').getBoundingClientRect()
   const {x,y,width}=photoRect(frame,draft.ratio,working[deviceIndex])
   movePhoto(frame,width,x+(e.key==='ArrowLeft'?-5:e.key==='ArrowRight'?5:0),y+(e.key==='ArrowUp'?-5:e.key==='ArrowDown'?5:0))
 })
@@ -1017,7 +1016,7 @@ for(const name of ['copy','contextmenu','selectstart','dragstart']){
 setInterval(tick,500)
 let introRun=0
 const splash=$('#splash')
-window.addEventListener('resize',resizeApp)
+watchViewport()
 window.addEventListener('scroll',()=>{
   document.body.classList.toggle('pageScrolled',page!=='home'&&window.scrollY>8)
 },{passive:true})
@@ -1025,12 +1024,16 @@ function syncIntroWall(){
   const layer=$('#splash .intro-wall')
   const config=draft||data,src=draft?draft.wall:wallpaper
   const crop=cropFor(config,chosenIndex(config))
-  paintWallpaper(layer,config,src,crop)
+  const rect=paintWallpaper(layer,config,src,crop)
   const frame=layer.getBoundingClientRect()
   if(!frame.width||!frame.height)return
-  const region=photoSampler(frame,src?(draft?.palette||palette):stock(config).palette,src?config.ratio:stock(config).ratio,crop)
+  const {palette:colors,ratio}=src?{palette:draft?.palette||palette,ratio:config.ratio}:stock(config)
+  const region=photoSampler(frame,colors,ratio,crop)
   const {rgb}=region({left:frame.left,top:frame.bottom-4,width:frame.width,height:4})
   const canvas=document.documentElement.style
+  canvas.setProperty('--intro-edge',topColor(frame,colors,ratio,crop))
+  extendPhoto(canvas,'--intro-edge-photo',layer,rect)
+  syncStatusColor()
   canvas.setProperty('--intro-bottom','rgb('+rgb.join(', ')+')')
   canvas.setProperty('--intro-wall-image',layer.style.backgroundImage)
   canvas.setProperty('--intro-wall-position',layer.style.backgroundPosition)
@@ -1056,7 +1059,7 @@ async function playIntro(){
     splash.classList.add('play')
     // Wait for visible playback, including when the tab opens in the background.
     const exit=splash.getAnimations().find(a=>a.animationName==='exitIntro')
-    const finish=()=>{if(run===introRun)splash.hidden=true}
+    const finish=()=>{if(run===introRun){splash.hidden=true;syncStatusColor()}}
     if(exit)exit.finished.then(finish,()=>{})
     else setTimeout(finish,5960)
   }))
@@ -1066,6 +1069,7 @@ splash.addEventListener('click',()=>{
   if(splash.hasAttribute('data-resetting'))return
   ++introRun
   splash.hidden=true
+  syncStatusColor()
 })
 const readyWall=loadWallpaper().then(()=>{if(!splash.hidden)syncIntroWall()}).catch(fail)
 const gifReady=loadGif().catch(fail)

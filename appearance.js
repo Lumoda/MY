@@ -4,7 +4,10 @@
 const nightPalette={w:24,h:14,step:3,rgb:Uint8Array.from(atob('GjQoGDcqGzwyUXF4IUE7ETEqh6OkyeTpwcnWvrbFk6O2w8vb7e3u4+zu3Ofxz9PgYGRUJyUnLiY3RUJNLC0yCAgKDQ0PDg0RFSUfFCklFjAuU3J7Hjw4DSkkhqCkw9ras6Srta/Lip2vt9Hg2+3z2Ofy09zrxsHSrKa6QTlOPDxHPkFIDQ0PCwsNDQwQDg0SGiYiIDEuIDY1T2l3IDk2DSQhh5+itLrOq2aOvo3Af5CovsnWwtTYwNfhtb/PcnGKt768b2t0NjNDJSYsBwcKDQ0PDQ0PDg4TGCQkJDUzIzc3Tmd1Jz08Fisphp2hwKbQt3O7q6fHeY2i0tjh3+vn2uvscX+UDh45LzhIiYuUTVBdExEWDAoPDQ0ODw0OERAVFiMpHi8yGi0wS2ByIjQ3EiQkeouXrrbJpJu2hoWRcoSduM3iyd3ryNvnTl93FSE5Eh8yVk1lWFloDwsPDwwTDw0NEw4MExIXGyUwHCwyGCowSExgHikvEB8hSUlcdnqJoquzd3B8a3uWscPh0tXssLTIHCtDFSA3FyI2DQ8eISUuFA8UEAwTDg0PFRAQFhYdJy09His1GicxPk1kHCYvDRgeaHSAo7DBmqu/fJetWmqEoKjA0NPnkZqzFCA2FSA2ExstHSEsJigyDw0SDgwRCwsPEg8RFxghLzZHIyo3Hyc1OkhjHCYyDxcgY3SHipSqhm6PcmiKUF56jpy0u8TWlaK4Hik+Ex00Ex40HyUvMDE7EA8SCgoPCgoOCwoQFRYiLzhHHio2Hi47NkhkGig1DBoiYF96hXOdcmSGbmCBSlh3tsXZ7Pr+y9jhJS5BERovDxcpDxYePT9JJh0jCwoMDA0VDxAYGBspJTZEJSo5MyxCPjZUMiU6GR8sY1VvfkdwYWSFVll4QE9slajO4u74z9jYJzZRDx43DBQlCA4WOj9IKiYxCgsOCw0UDxIeGR8wKy5BNhcuKBEgIBAcIg4dGxYlRk9jWlNvSl95NElgLTxYo7DH6+/xyM3UNkFXKzFLGB8vDBQiLzhFJCc1CQ0VCQwUDRMgGyY6JBYmKg8fKxEjIRMfIhMdLhglOURdQlx2NkdhLT9XJjRJPERXRExhQktlGR8rKSxDFBkoCREhMjNINjBHBQ4YBgoUCREeEiAzIw8dHw4ZNBAkMRchLRUgMRMfNCg/MUVeKThQJDROIS5CISw9IjA/IS09CxEWDRUkDBEmCQ8ZFh8rGCIvFR8qGyg0Gys5Hy88GhYmGRMiIxMmJRguIBcvHhYvJCdCJjdOIS9FHSdIGyc8Hik3DRIWCg4SAgMDDxckEBgqFiArMUNRP1NkTWZ6VXGFVW+AZoCQ'),c=>c.charCodeAt(0))}
 const screens=['컴퓨터','휴대폰','iPad 가로','iPad 세로']
 const centerCrop=(z=100)=>({x:50,y:50,z})
-const previewShape=i=>i===screenIndex()?innerWidth/innerHeight:i===0?16/10:i===1?9/19.5:i===2?1194/834:834/1194
+const iosStandalone=navigator.standalone===true ||
+  (matchMedia('(display-mode: standalone)').matches &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))
+document.documentElement.classList.toggle('iosStandalone',iosStandalone)
 function screenIndex(){
   const w=innerWidth,h=innerHeight
   if(/iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)return w>h?2:3
@@ -36,12 +39,33 @@ function sourceFor(config,fileURL){
 function stock(config){
   return backgroundChoice(config)==='lake'?{ratio:1.6,palette:lakePalette}:{ratio:16/9,palette:nightPalette}
 }
-function paintWallpaper(el,config,fileURL,crop=cropFor(config)){
+function paintWallpaper(el,config,fileURL,crop=cropFor(config),frame){
   const lake=!fileURL&&backgroundChoice(config)==='lake'
   el.classList.toggle('lake',lake)
   el.style.backgroundImage='url("'+sourceFor(config,fileURL)+'")'
   const ratio=fileURL?config.ratio:stock(config).ratio
-  return positionPhoto(el,crop,ratio)
+  return positionPhoto(el,crop,ratio,frame)
+}
+function topColor(frame,colors,ratio,crop){
+  const photo=photoRect(frame,ratio,crop)
+  if(photo.y>frame.height*.006||photo.y+photo.height<=0)return 'var(--soft)'
+  const {rgb}=photoSampler(frame,colors,ratio,crop)({left:frame.left,top:frame.top,width:frame.width,height:frame.height*.006})
+  const color='rgb('+rgb.join(', ')+')'
+  return colors===lakePalette && CSS.supports('color','hsl(from red h s l)')?
+    'hsl(from '+color+' calc(h + var(--h) - 260) s l)':color
+}
+// Continue the first few image rows up into the reserved space, without taking
+// pixels away from the crop. The topmost edge stays a uniform, opaque colour.
+function extendPhoto(target,name,layer,rect){
+  if(!iosStandalone)return
+  const {x,y,width,height}=rect
+  target.setProperty(name,`var(--soft) ${layer.style.backgroundImage} ${x}px ${y*4}px / ${width}px ${height*4}px no-repeat`)
+}
+function syncStatusColor(){
+  const meta=$('meta[name="theme-color"]')
+  const edge=iosStandalone?$('#iosEdge'):(page==='home'||!splash.hidden?document.documentElement:document.body)
+  const color=getComputedStyle(edge).backgroundColor
+  if(meta.content!==color)meta.content=color
 }
 async function loadWallpaper(){
   const request=++wallRequest
@@ -76,13 +100,19 @@ function positionHome(){
   const shared=!isHome&&data.allPages
   document.body.classList.toggle('wallEverywhere',shared)
   const back=$('#backdrop')
-  const themeColor=$('meta[name="theme-color"]')
   const crop=cropFor(data,chosenIndex(data))
   back.classList.toggle('wallHidden',!isHome&&!shared)
   back.classList.toggle('homeWall',isHome)
-  paintWallpaper(back,data,wallpaper,crop)
+  const rect=paintWallpaper(back,data,wallpaper,crop)
+  const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)
+  const frame=back.getBoundingClientRect()
+  const rootStyle=document.documentElement.style
+  if((isHome||shared)&&frame.width&&frame.height){
+    rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
+    extendPhoto(rootStyle,'--edge-photo',back,rect)
+  }
+  syncStatusColor()
   if(!isHome){
-    themeColor.content=getComputedStyle(document.body).backgroundColor
     const bar=$('#app>nav.tabs')
     if(!bar)root.insertAdjacentHTML('beforeend',navigation(page))
     positionGif()
@@ -94,19 +124,10 @@ function positionHome(){
   if(screen>=2&&tabs)root.append(tabs)
   if(screen<2&&root.querySelector(':scope > .tabs'))wall.parentElement.append(root.querySelector(':scope > .tabs'))
   // The viewport layer stays mounted between pages. The home node only measures the scene.
-  wall.style.backgroundSize=back.style.backgroundSize
-  const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)
-  const frame=back.getBoundingClientRect()
-  const rootStyle=document.documentElement.style
+  for(const prop of ['backgroundImage','backgroundPosition','backgroundSize'])wall.style[prop]=back.style[prop]
   rootStyle.setProperty('--home-fill',back.style.backgroundImage)
   rootStyle.setProperty('--home-position',back.style.backgroundPosition)
   rootStyle.setProperty('--home-size',back.style.backgroundSize)
-  if(frame.width&&frame.height){
-    const {rgb}=photoSampler(frame,colors,ratio,crop)({left:frame.left,top:frame.top,width:frame.width,height:8})
-    const edge='rgb('+rgb.join(', ')+')'
-    rootStyle.setProperty('--home-edge',edge)
-    if(themeColor.content!==edge)themeColor.content=edge
-  }
   adaptGlass(wall.parentElement,colors,ratio,crop)
   positionGif()
   positionTodo(wall.parentElement)
@@ -230,21 +251,21 @@ function positionTodo(home){
 }
 
 let resizeFrame,tabletResizeTimer,tabletResizeLimit=Infinity
+function refreshLayout(){
+  tabletResizeLimit=Infinity
+  root.classList.remove('resizing')
+  root.style.removeProperty('--tablet-rotation-limit')
+  positionHome()
+  if(!splash.hidden)syncIntroWall()
+  if(page==='settings')stylePreviews()
+  if(sheet.open&&draft&&$('#movePhoto')){
+    if(cropMode==='auto'&&deviceIndex!==screenIndex())cropDialog(screenIndex(),'auto')
+    else drawCrop()
+  }
+}
 function resizeApp(){
   cancelAnimationFrame(resizeFrame)
   clearTimeout(tabletResizeTimer)
-  const update=()=>{
-    tabletResizeLimit=Infinity
-    root.classList.remove('resizing')
-    root.style.removeProperty('--tablet-rotation-limit')
-    positionHome()
-    if(!splash.hidden)syncIntroWall()
-    if(page==='settings')stylePreviews()
-    if(sheet.open&&draft&&$('#movePhoto')){
-      if(cropMode==='auto'&&deviceIndex!==screenIndex())cropDialog(screenIndex(),'auto')
-      else drawCrop()
-    }
-  }
   if(root.classList.contains('tablet')||screenIndex()>=2){
     // Safari emits intermediate viewport sizes during rotation. Crop once after the burst.
     const height=document.documentElement.clientHeight
@@ -253,8 +274,29 @@ function resizeApp(){
       tabletResizeLimit=Math.min(tabletResizeLimit,height)
       root.style.setProperty('--tablet-rotation-limit',tabletResizeLimit+'px')
     }
-    tabletResizeTimer=setTimeout(()=>{resizeFrame=requestAnimationFrame(update)},220)
-  }else resizeFrame=requestAnimationFrame(update)
+    tabletResizeTimer=setTimeout(()=>{resizeFrame=requestAnimationFrame(refreshLayout)},220)
+  }else resizeFrame=requestAnimationFrame(refreshLayout)
+}
+function watchViewport(){
+  window.addEventListener('resize',resizeApp)
+  // A WebKit safe-area change can resize just the fixed wallpaper, without a
+  // window resize. Observe the real box rather than assuming physical screen size.
+  const observer=new ResizeObserver(resizeApp)
+  observer.observe($('#backdrop'))
+  let recovery
+  function recover(){
+    clearTimeout(recovery)
+    if(document.hidden)return
+    recovery=setTimeout(()=>{
+      fitSheet()
+      resizeApp()
+    },80)
+  }
+  window.addEventListener('pageshow',e=>{if(e.persisted)recover()})
+  window.addEventListener('orientationchange',recover)
+  for(const name of ['visibilitychange','fullscreenchange','webkitfullscreenchange','webkitendfullscreen']){
+    document.addEventListener(name,recover,true)
+  }
 }
 
 const quickNames={dark:'다크 모드',music:'음악',study:'오늘 공부 시간',date:'오늘 날짜',device:'기기 상태'}
@@ -293,32 +335,54 @@ function settings(){
     </details>
     </section>`,button('apply','저장','primary'))
 }
-function fitPreview(box){
+function fitPreview(box,editIndex=null){
   const home=box.querySelector('.home')
   if(!home)return
-  const px=n=>n/innerWidth*100+'cqw'
-  const min=Math.min(innerWidth,innerHeight),index=+box.className.match(/d([0-3])/)[1],phone=index===1
+  // Only the editor can simulate a different device. Settings always shows the
+  // selected crop as it will be drawn on this screen, even with a manual preset.
+  const current=screenIndex(),index=editIndex??current,simulate=index!==current
+  const frame=$('#backdrop').getBoundingClientRect()
+  const top=simulate?0:frame.top
+  // A desktop scrollbar on Settings disappears when returning to Home.
+  const width=simulate?[1440,390,1194,834][index]:current===0?innerWidth:frame.width
+  const height=simulate?[900,845,834,1194][index]:frame.height+top
+  const bottom=simulate?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0
+  const px=n=>n/width*100+'cqw'
+  const min=Math.min(width,height),phone=index===1
   const tablet=index===2&&matchMedia('(min-width:768px) and (min-height:520px) and (any-pointer:coarse)').matches
-  home.style.setProperty('--bar-height',px(phone?(innerHeight<=480&&innerWidth>innerHeight?44:54):56))
-  home.style.setProperty('--symbol',px(phone?Math.min(24,Math.max(21,innerWidth*.059)):24))
+  const holder=editIndex===null?box.parentElement:box
+  holder.style.setProperty('--shape',width/height)
+  home.style.setProperty('--edge-top',px(top))
+  home.style.setProperty('--edge-solid',px(3))
+  home.style.setProperty('--safe-bottom',px(bottom))
+  home.style.setProperty('--bar-height',px(phone?(height<=480&&width>height?44:54):56))
+  home.style.setProperty('--symbol',px(phone?(height<=480&&width>height?21:Math.min(24,Math.max(21,width*.059))):24))
   home.style.setProperty('--handle',px(44))
   const handle=home.querySelector('.sideLines')
   if(tablet)handle.style.cssText='width:'+px(76)+';padding:0 '+px(24)+' 0 '+px(18)
   else handle.removeAttribute('style')
   const badge=home.querySelector('.countdown')
-  const edge=px(Math.min(36,Math.max(18,min*.031)))
-  Object.assign(badge.style,{left:edge,top:edge,fontSize:px(Math.min(24,Math.max(18,min*.026))),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
+  const edge=Math.min(36,Math.max(18,min*.031))
+  Object.assign(badge.style,{left:px(edge),top:px(edge+top),fontSize:px(Math.min(24,Math.max(18,min*.026))),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
+  return {width,height:height-top}
+}
+function paintPreview(box,crop,editIndex){
+  const frame=fitPreview(box,editIndex)
+  const wall=box.querySelector('.wall')
+  if(!wall)return
+  const rect=paintWallpaper(wall,draft,draft.wall,crop,frame)
+  const home=wall.parentElement
+  if(iosStandalone)home.style.setProperty('--preview-edge',topColor(wall.getBoundingClientRect(),draft.palette,draft.ratio,crop))
+  extendPhoto(home.style,'--edge-photo',wall,rect)
+  adaptGlass(home,draft.palette,draft.ratio,crop)
+  return rect
 }
 function stylePreviews(){
   const i=chosenIndex(draft),box=$('.previews .device')
-  box.className=deviceClass(i)
-  box.parentElement.style.setProperty('--shape',previewShape(i))
-  box.nextElementSibling.textContent=draft.deviceMode==='auto'?deviceName():screens[i]
-  fitPreview(box)
-  const wall=box.querySelector('.wall')
-  if(!wall)return
-  paintWallpaper(wall,draft,draft.wall,draft.crops[i])
-  adaptGlass(wall.parentElement,draft.palette,draft.ratio,draft.crops[i])
+  box.className=deviceClass(screenIndex())
+  box.nextElementSibling.textContent=i===screenIndex()?deviceName():deviceName()+' · '+screens[i]+' 구도'
+  paintPreview(box,draft.crops[i])
+  if(iosStandalone)syncStatusColor()
 }
 function updateCutoff(){
   $('#cutoff').textContent=$('#late').checked?'07:00 – 02:00':'07:00 – 00:00'
@@ -552,6 +616,7 @@ async function loadTheme(id){
     const img=new Image()
     img.src=draft.wall
     await img.decode()
+    draft.ratio=img.naturalWidth/img.naturalHeight
     draft.palette=sampleImage(img)
   }else Object.assign(draft,stock(draft))
   $('#dark').checked=draft.dark

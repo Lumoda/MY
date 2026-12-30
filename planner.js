@@ -96,7 +96,7 @@ function week(){
       <div class="line">${tool('chain','연속','merge',linking)}${tool('rest','휴식','clock',blocking==='rest')}${tool('block','제외','lock',blocking===true)}
       ${linking?`<button type="button" class="pill" data-do="groupSlots" ${linkSelection.size<2?'disabled':''}>묶기</button>`:''}</div></div>
     <div class="tableBox ${blocking==='rest'?'excluding restMode':blocking?'excluding':linking?'linking':''}"><table><thead><tr><th>시간</th>${dates.map((d,i)=>`<th class="${d===today?'current':''}">${days[i]} <span>${+d.slice(8)}</span></th>`).join('')}</tr></thead>
-    <tbody>${slots.map(h=>`<tr><th>${timeLabel(h)}</th>${dates.map(d=>{
+    <tbody>${slots.map(h=>`<tr><th scope="row">${timeLabel(h)}</th>${dates.map(d=>{
       const id=d+'-'+h, task=data.tasks[id],locked=data.locked[id],cls=cellStyle(id)
       const inactive=blocking?!!task:locked
       const span=task?.group?spanOf(data,id):null
@@ -193,7 +193,7 @@ function linkSlots(slots){
 // Keep the table mounted while painting. Each pointer stroke has one operation,
 // even if it crosses an already selected cell or scrolls underneath the finger.
 function setupBrush(){
-  let drag=null,scrollTimer=null,ignoreClick=false
+  let drag=null,scrollTimer=null,ignoreClick=false,hourScroll=null
   function paint(row,col){
     const {rows,box,anchor,erase,seen}=drag
     if(!box.isConnected||!rows[row]?.cells[col+1])return
@@ -215,11 +215,16 @@ function setupBrush(){
   }
   function update(advance=false){
     const {box,rows,x,y}=drag
+    const firstColumn=rows[0].cells[1].getBoundingClientRect().left
+    if(x<firstColumn){
+      clearInterval(scrollTimer);scrollTimer=null
+      return
+    }
     const head=box.querySelector('thead th').getBoundingClientRect().bottom
     const foot=box.querySelector('tfoot tr:last-child th').getBoundingClientRect().top
     const edge=y<head+14?-1:y>foot-14?1:0
     if(edge&&advance)rows[drag.row].parentElement.scrollTop+=edge*rows[drag.row].offsetHeight
-    const px=Math.max(rows[0].cells[1].getBoundingClientRect().left+2,Math.min(x,box.getBoundingClientRect().right-3))
+    const px=Math.max(firstColumn+2,Math.min(x,box.getBoundingClientRect().right-3))
     const py=Math.max(head+3,Math.min(y,foot-3))
     const cell=document.elementFromPoint(px,py)?.closest('[data-slot]')
     if(cell)paint(cell.parentElement.sectionRowIndex,cell.cellIndex-1)
@@ -229,7 +234,18 @@ function setupBrush(){
   }
   root.addEventListener('pointerdown',e=>{
     ignoreClick=false
-    if(!e.isPrimary||e.button!==0||page!=='week'||(!blocking&&!linking))return
+    if(!e.isPrimary||e.button!==0||page!=='week'||drag||hourScroll)return
+    const hour=e.target.closest('.tableBox tbody th')
+    if(hour){
+      // Touch uses native vertical panning. A mouse can also drag the hours directly.
+      if(e.pointerType==='mouse'){
+        const body=hour.closest('tbody')
+        hourScroll={body,pointer:e.pointerId,start:e.clientY,top:body.scrollTop}
+        hour.setPointerCapture(e.pointerId)
+      }
+      return
+    }
+    if(!blocking&&!linking)return
     const cell=e.target.closest('[data-slot]')
     if(!cell||cell.firstElementChild.disabled)return
     e.preventDefault()
@@ -240,10 +256,15 @@ function setupBrush(){
     paint(anchor.row,anchor.col)
   })
   root.addEventListener('pointermove',e=>{
+    if(hourScroll?.pointer===e.pointerId){
+      hourScroll.body.scrollTop=hourScroll.top+hourScroll.start-e.clientY
+      return
+    }
     if(drag?.pointer!==e.pointerId)return
     drag.x=e.clientX;drag.y=e.clientY;update()
   })
   function finish(e){
+    if(hourScroll&&(e.pointerId===undefined||hourScroll.pointer===e.pointerId))hourScroll=null
     if(!drag||e.pointerId!==undefined&&e.pointerId!==drag.pointer)return
     clearInterval(scrollTimer);scrollTimer=null
     const {box,rows,id,row,col,seen,erase}=drag
