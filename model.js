@@ -10,12 +10,12 @@ function shift(day, n) {
   return key(d)
 }
 function studyDay(d = new Date(),late = true) {
-  return late && d.getHours() < 1 ? shift(key(d),-1) : key(d)
+  return late && d.getHours() < 2 ? shift(key(d),-1) : key(d)
 }
 const sunday = day => shift(day,-date(day).getDay())
 const weekOf = day => Array.from({length:7},(_,i)=>shift(sunday(day),i))
-const hours = Array.from({length:18},(_,i)=>i+7)
-const planHours=data=>data.late===false?hours.slice(0,-1):hours
+const hours = Array.from({length:19},(_,i)=>i+7)
+const planHours=data=>data.late===false?hours.slice(0,-2):hours
 const delta = (a,b) => Math.round((Date.parse(a)-Date.parse(b))/86400000)
 const clock = time => {
   const d = new Date(time)
@@ -25,7 +25,10 @@ const duration = ms => [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floo
 function initial() {
   return {exam:['2026-11-19','2027-11-18','2028-11-16'].find(d=>d>=key()) || '2028-11-16',
     tasks:{}, locked:{}, special:{}, start:null, sessions:[], subjects:[], theme:0, photo:false, intro:true,
-    bg:'night',allPages:false,late:true,dark:false,controls:{dark:true,music:true,study:true,date:true,chat:true,device:true}}
+    bg:'lake',allPages:false,late:true,dark:false,deviceMode:'auto',
+    admin:{gif:false,chat:false,night:false,todo:false,merry:false},gif:{x:50,y:50,width:160},
+    todo:{items:[],layout:{x:.12,y:.28,width:270,height:244}},
+    controls:{dark:true,music:true,study:true,date:true,device:true}}
 }
 // Hours stay individually addressable in the grid. Only explicitly linked neighbours share a task.
 function spanOf(data,id){
@@ -34,14 +37,14 @@ function spanOf(data,id){
   const group=data.tasks[id]?.group
   if(group){
     while(hour>7 && data.tasks[slot(hour-1)]?.group===group)hour--
-    while(end<(data.late===false?24:25) && data.tasks[slot(end)]?.group===group)end++
+    while(end<(data.late===false?24:26) && data.tasks[slot(end)]?.group===group)end++
   }
   return {origin,hour,end,ids:Array.from({length:end-hour},(_,i)=>slot(hour+i))}
 }
 function agenda(data, day, today = studyDay(new Date(),data.late)) {
   const rows = Object.entries(data.tasks)
     .filter(([id,t])=>{
-      if(data.late===false&&id.endsWith('-24'))return false
+      if(data.late===false&&+id.slice(11)>=24)return false
       const origin=id.slice(0,10)
       if(origin!==day&&!(origin<day&&day<=(t.done||today)))return false
       return !t.group||data.tasks[origin+'-'+(+id.slice(11)-1)]?.group!==t.group

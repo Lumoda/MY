@@ -5,9 +5,11 @@ const days = [...'일월화수목금토']
 const fmt = (day,year=false)=>`${year?day.slice(0,4)+'년 ':''}${+day.slice(5,7)}월 ${+day.slice(8)}일 (${days[date(day).getDay()]})`
 const timeLabel = h=>pad(h%24)+':00'
 const escapeHTML = str=>String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+$('#releaseNumber').textContent=schedulerRelease
 const paths={
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   trash:'<path d="M4 6h16m-11 0V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/>',
-  chain:'<path d="M10 13a5 5 0 0 0 7 .1l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7-.1l-3 3a5 5 0 0 0 7 7l2-2"/>',
+  merge:'<rect x="4.5" y="4" width="15" height="16" rx="4"/><path d="M9 9h6m-6 6h6"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7.8 3v4m8.4-4v4M3 10h18M8 14h.3m3.7 0h.3m3.7 0h.3M8 17.5h.3m3.7 0h.3"/>',
   timer:'<circle cx="12" cy="13.5" r="8.3"/><path d="M10 2h4m-2 0v3m6.5 2.5 1.7-1.7M12 13.5l3-4"/><circle cx="12" cy="13.5" r=".65"/>',
   notes:'<path d="M18 6V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3M2.5 8h3m-3 4h3m-3 4h3M9 7h4m-4 4h2"/><path d="m11 17 1-3 7.1-7.1a1.45 1.45 0 0 1 2 2L14 16z"/>',
@@ -16,18 +18,22 @@ const paths={
   settings:'<circle cx="12" cy="12" r="3.3"/><path d="M10.5 2h3l.7 2.4 1.7.7L18 4l2 2-1.1 2.1.7 1.7 2.4.7v3l-2.4.7-.7 1.7L20 18l-2 2-2.1-1.1-1.7.7-.7 2.4h-3l-.7-2.4-1.7-.7L6 20l-2-2 1.1-2.1-.7-1.7-2.4-.7v-3l2.4-.7.7-1.7L4 6l2-2 2.1 1.1 1.7-.7z"/>',
   back:'<path d="m15 5-7 7 7 7"/>', next:'<path d="m9 5 7 7-7 7"/>',
   close:'<path d="M6 6l12 12M6 18 18 6"/>', add:'<path d="M12 4v16M4 12h16"/>',
+  move:'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
+  resize:'<path d="M9 19 19 9m-5 0h5v5m-10 0v5h5"/>',
   done:'<path d="m4 12 5 5L20 6"/>', lock:'<path d="M2 19 9 5m0 14 7-14m0 14 6-14"/>',
   home:'<path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/>',
   homeFill:'<path fill="currentColor" stroke-width="2.3" d="M2.7 10.2 10.6 3a2 2 0 0 1 2.8 0l7.9 7.2V20a1 1 0 0 1-1 1h-5.8v-6a2.5 2.5 0 0 0-5 0v6H3.7a1 1 0 0 1-1-1Z"/>',
   camera:'<path d="M8 6l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/>',
   play:'<path d="M6 4v16l14-8z" fill="currentColor"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/>',
-  star:'<path d="M12 0C11 10 10 11 0 12c10 1 11 2 12 12 1-10 2-11 12-12C14 11 13 10 12 0" fill="currentColor" stroke="none"/>'
+  needle:'<path d="M12 0C11.4 6 10.9 9.8 9.6 12c1.3 2.2 1.8 6 2.4 12 .6-6 1.1-9.8 2.4-12C13.1 9.8 12.6 6 12 0Z" fill="currentColor" stroke="none"/>'
 }
 const icon=(name,size=22)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 const button=(action,label,cls='pill',aria='')=>`<button type="button" data-do="${action}" class="${cls}" ${aria?'aria-label="'+aria+'" title="'+aria+'"':''}>${label}</button>`
 const circle=(action,name,label)=>button(action,icon(name),'circle glass',label)
 const empty=(name,txt,action='',label='')=>`<div class="empty">${icon(name,42)}<p>${txt}</p>${action?button(action,label):''}</div>`
-const screenTime=()=>button('stats',icon('stats',17)+'스크린 타임')
+function screenTime(inCalendar=false){
+  return `<button type="button" data-do="${inCalendar?'timeMode':'stats'}" class="pill screenTime" ${inCalendar?`aria-pressed="${timeMode}"`:''}>${icon('stats',17)}<span>스크린 타임</span></button>`
+}
 const menu={calendar:'캘린더',today:'오늘의 일정',timer:'타이머',notes:'오답노트',stats:'공부 기록',settings:'설정'}
 let timeMode=false, timeDay=null
 const storageKey='lumoda.v1'
@@ -124,7 +130,6 @@ function adaptGlass(box,colors,ratio,crop){
   const region=photoSampler(frame,colors,ratio,crop)
   const scene=region(frame)
   box.style.setProperty('--scene',scene.tint)
-  if(box.parentElement===root)document.documentElement.style.setProperty('--surround',scene.tint)
   for(const control of box.querySelectorAll('.countdown,.rail,.sideLines')){
     const {light,tint,range}=region(control.getBoundingClientRect())
     control.classList.toggle('on-dark',light<131)
@@ -188,6 +193,7 @@ const reducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 let opening=null,closing=null
 function dismissSheet(){
   if(closing||!sheet.open)return
+  if(sheet.querySelector('#noteForm'))return
   if(!sheet.classList.contains('drawer')){sheet.close();return}
   const {transform,opacity}=getComputedStyle(sheet)
   opening?.cancel()
@@ -204,6 +210,7 @@ sheet.addEventListener('close',()=>{
   sheet.classList.remove('leaving')
   if(!sheet.open){
     if(sheet.querySelector('.themeRow'))clearUrls()
+    if(!gifPlacement)clearGifEditor()
     sheet.replaceChildren()
     fingers.clear()
     drag=null
@@ -215,9 +222,11 @@ document.addEventListener('keydown',e=>{
   }
 })
 sheet.addEventListener('cancel',e=>{
+  if(sheet.querySelector('#noteForm')){e.preventDefault();return}
   if(sheet.classList.contains('drawer')){e.preventDefault();dismissSheet()}
 })
 function go(to,arg){
+  if(gifPlacement)return
   if(sheet.open)sheet.close()
   if(page==='settings' && draft){
     if(draft.file)URL.revokeObjectURL(draft.wall)
@@ -236,8 +245,8 @@ function go(to,arg){
   render()
   window.scrollTo(0,0)
 }
-function frame(title,body,action='',back='home',cls=''){
-  return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div><div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
+function frame(title,body,action='',back='home',cls='',picker=''){
+  return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div>${picker}<div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
 }
 function navigation(active, preview=false){
   const items={home:'홈',...menu}
@@ -251,11 +260,13 @@ function navigation(active, preview=false){
 }
 function home(exam=data.exam,device=null){
   const left=delta(exam,civil)
+  const config=device===null?data:draft
+  const controls=Object.entries(config.controls).some(([name,on])=>name!=='chat'&&on)
   return `<div class="home">
-    <div class="wall"></div><div class="mist" aria-hidden="true"></div>
+    <div class="wall" style="background-image:url(&quot;${sourceFor(config,device===null?wallpaper:draft.wall)}&quot;)"></div><div class="mist" aria-hidden="true"></div>
     ${button('exam',left===0?'D-Day':'D'+(left>0?'-':'+')+Math.abs(left),'countdown glass','수능일 설정 · '+fmt(exam,true))}
     ${navigation('home',device!==null)}
-    <button class="sideLines" type="button" aria-expanded="false" aria-label="위로 밀어 제어판 열기" aria-controls="controlDeck" ${Object.values((device!==null?draft:data).controls).some(Boolean)?'':'hidden'}>
+    <button class="sideLines" type="button" aria-expanded="false" aria-label="위로 밀어 제어판 열기" aria-controls="controlDeck" ${controls||config.admin?.todo||config.admin?.chat&&config.controls.chat!==false?'':'hidden'}>
       <i></i><i></i><i></i><i></i><i></i>
     </button>
   </div>`
@@ -282,7 +293,7 @@ function arrows(action,label){
 function timer(){
   return frame('공부 타이머',`<section class="glass panel timer">
     <div class="ring ${data.start?'active':''}">
-      ${data.start?`<i class="orbitStar" aria-hidden="true" style="animation-delay:-${Math.max(0,Date.now()-data.start)%60000}ms">${icon('star',27)}</i>`:''}
+      ${data.start?`<i class="orbitNeedle" aria-hidden="true" style="animation-delay:-${Math.max(0,Date.now()-data.start)%60000}ms">${icon('needle',27)}</i>`:''}
       <small>${data.start?clock(data.start)+' 시작':'집중할 준비가 됐나요?'}</small>
       <strong id="elapsed">${duration(data.start?Math.max(0,Date.now()-data.start):0)}</strong>
       ${button('toggleTimer',icon(data.start?'stop':'play',18)+(data.start?'종료':'시작'),'primary')}
@@ -304,7 +315,7 @@ function stats(){
 const findSubject=()=>data.subjects.find(s=>s.id===subjectId)
 function notes(){
   return frame('오답노트',`<div class="folders">${data.subjects.map(s=>button('subject:'+s.id,icon('notes',30)+'<b>'+escapeHTML(s.name)+'</b>'+icon('next',18),'glass folder')).join('')}</div>
-  ${data.subjects.length?'':`<section class="glass panel">${empty('notes','과목을 만들고 문제 사진과 메모를 모아 보세요.','newSubject','첫 과목 만들기')}</section>`}`,button('newSubject',icon('add',18)+'과목 추가'))
+  ${data.subjects.length?'':`<section class="glass panel">${empty('notes','과목을 만들고 문제 사진과 메모를 모아 보세요.','newSubject','첫 과목 만들기')}</section>`}`,(data.subjects.length?circle('deleteAllNotes','trash','오답노트 모두 삭제'):'')+button('newSubject',icon('add',18)+'과목 추가'))
 }
 function subjectDialog(edit){
   modal(edit?'과목 이름 변경':'과목 추가',`<form id="subjectForm" data-edit="${edit?subjectId:''}">
@@ -320,7 +331,7 @@ async function showNotes(){
   $('#entries').innerHTML=list.length?list.map(n=>button('edit:'+n.id,`${n.file?'<img loading="lazy" src="'+url(n.file)+'" alt="문제 사진">':''}<span>${escapeHTML(n.text)}</span><small>${fmt(key(new Date(n.updated)),true)}</small>`,'glass entry')).join(''):empty('notes','저장된 오답이 없어요.','newNote','첫 오답 작성')
 }
 function subject(){
-  return frame(escapeHTML(findSubject().name),`<div class="line actions">${button('rename','이름 변경','subtle')}${button('deleteSubject','빈 과목 삭제','subtle')}</div><div id="entries" class="folders"></div>`,button('newNote',icon('add',18)+'오답 추가'),'notes')
+  return frame(escapeHTML(findSubject().name),`<div class="line actions">${button('rename','이름 변경','subtle')}${button('deleteSubject','요약노트 삭제하기','subtle danger')}</div><div id="entries" class="folders"></div>`,button('newNote',icon('add',18)+'오답 추가'),'notes')
 }
 let editing
 async function noteDialog(id){
@@ -344,6 +355,206 @@ function photoRect(frame,ratio,crop){
   const y=crop.free?h-(h+height)*crop.y/100:(h-height)*crop.y/100
   return {width,height,x,y,z:width/full*100}
 }
+let pageGifs=[], gifEditor=null, gifWrite=null, gifPlacement=null
+const gifScreens={home:'홈',calendar:'캘린더',week:'주간 일정',timer:'타이머',notes:'오답노트',
+  subject:'과목별 오답노트',stats:'공부 기록',settings:'설정'}
+const bundledGif='default-animation.webp'
+const defaultGif=(screen='home')=>({...initial().gif,screen,name:'기본 GIF',file:null})
+const gifSource=gif=>gif.url||bundledGif
+async function loadGif(){
+  const stored=await db('media','get','homeGifs')
+  if(stored){setPageGifs(stored);return}
+  const file=await db('media','get','homeGif')
+  setPageGifs([{...defaultGif(),...data.gif,...(file?{name:file.name||'GIF',file}:{})}])
+}
+function setPageGifs(items){
+  const previous=pageGifs
+  pageGifs=items.map(gif=>({...gif,screen:gif.screen??'home',url:gif.file?URL.createObjectURL(gif.file):''}))
+  positionGif()
+  for(const gif of previous)if(gif.url)URL.revokeObjectURL(gif.url)
+}
+function positionGif(){
+  const canvas=page==='home'?$('#app>.home'):root
+  if(!canvas)return
+  const items=gifPlacement?gifEditor.items:data.admin?.gif?pageGifs:[]
+  const gifs=items.filter(gif=>gif.screen===page)
+  let layer=canvas.querySelector(':scope > .gifLayer')
+  if(!gifs.length&&!gifPlacement){layer?.remove();return}
+  if(!layer){
+    layer=document.createElement('div')
+    layer.className='gifLayer'
+    canvas.append(layer)
+  }
+  const images=[...layer.querySelectorAll('.pageGif')]
+  gifs.forEach((gif,slot)=>{
+    let img=images[slot]
+    if(!img){
+      img=document.createElement('img')
+      img.className=page==='home'?'pageGif homeGif':'pageGif'
+      if(page==='home'&&slot===0)img.id='homeGif'
+      img.alt='';img.draggable=false
+      layer.append(img)
+    }
+    if(img.getAttribute('src')!==gifSource(gif))img.src=gifSource(gif)
+    img.style.cssText=`left:${gif.x}%;top:${gif.y}%;width:${gif.width}px`
+    img.classList.toggle('gifMoving',!!gifPlacement&&gif===gifEditor.items[gifEditor.index])
+  })
+  for(const img of images.slice(gifs.length))img.remove()
+  if(gifPlacement)paintGifPlacement(canvas,layer)
+}
+function clearGifEditor(){
+  if(!gifEditor)return
+  for(const src of gifEditor.urls)URL.revokeObjectURL(src)
+  gifEditor=null
+}
+async function gifDialog(){
+  await gifReady
+  if(gifWrite)await gifWrite
+  if(page!=='settings'||!data.admin?.gif||gifPlacement)return
+  clearGifEditor()
+  gifEditor={items:pageGifs.map(gif=>({...gif})),urls:[]}
+  selectGifScreen('home')
+}
+function selectGifScreen(screen){
+  gifEditor.screen=screen
+  gifEditor.index=gifEditor.items.findIndex(gif=>gif.screen===screen)
+  drawGifEditor()
+}
+function drawGifEditor(){
+  const {items,index,screen}=gifEditor
+  const selected=items[index]
+  const entries=items.flatMap((gif,i)=>gif.screen===screen?[{gif,i}]:[])
+  const screens=Object.entries(gifScreens).filter(([key])=>
+    key!=='subject'||data.subjects.length||items.some(gif=>gif.screen==='subject'))
+  const canPlace=screen!=='subject'||data.subjects.length
+  const scroll=sheet.open?sheet.scrollTop:0
+  modal('GIF 설정',`<div id="gifEditor">
+    <label>배치할 화면<select id="gifScreen">${screens.map(([key,name])=>
+      `<option value="${key}" ${key===screen?'selected':''}>${name}</option>`).join('')}</select></label>
+    <div class="line">
+      <label class="pill upload">GIF 추가<input type="file" id="gifFile" accept=".gif,image/gif" multiple></label>
+      ${entries.some(({gif})=>!gif.file)?'':button('addDefaultGif','기본 GIF 추가','subtle')}
+    </div>
+    ${selected?`<label>편집할 GIF<select id="gifChoice">${entries.map(({gif,i})=>
+      `<option value="${i}" ${index===i?'selected':''}>${escapeHTML(gif.name)}</option>`).join('')}</select></label>
+      <label>크기<input id="gifWidth" type="range" min="40" max="600" value="${selected.width}"></label>
+      ${canPlace?button('placeGif',gifScreens[screen]+'에서 위치 조정','pill'):''}`:'<p>이 화면에 추가한 GIF가 없어요.</p>'}
+    <div class="line">${selected?button('removeGif','삭제','subtle danger'):''}${button('saveGif','저장','primary grow')}</div>
+  </div>`)
+  sheet.scrollTop=scroll
+}
+function startGifPlacement(){
+  if(!gifEditor||gifWrite||gifPlacement||page!=='settings')return
+  const gif=gifEditor.items[gifEditor.index]
+  if(!gif||gif.screen==='subject'&&!data.subjects.length)return
+  gifPlacement={nodes:[...root.childNodes],scroll:window.scrollY,x:gif.x,y:gif.y,
+    page,draft,month,selected,report,subjectId,noteUrls}
+  noteUrls=[]
+  sheet.close()
+  page=gif.screen
+  month??=today.slice(0,7)+'-01'
+  selected??=today
+  report??=civil
+  if(page==='subject'&&!findSubject())subjectId=data.subjects[0].id
+  render()
+  window.scrollTo(0,0)
+  $('#gifDrag').focus({preventScroll:true})
+}
+function finishGifPlacement(keep){
+  if(!gifPlacement)return
+  const original=gifPlacement
+  if(!keep)Object.assign(gifEditor.items[gifEditor.index],{x:original.x,y:original.y})
+  clearUrls()
+  gifPlacement=null
+  ;({page,draft,month,selected,report,subjectId,noteUrls}=original)
+  root.replaceChildren(...original.nodes)
+  positionHome()
+  if(page==='settings')preview()
+  window.scrollTo(0,original.scroll)
+  drawGifEditor()
+}
+function paintGifPlacement(canvas,layer){
+  const gif=gifEditor.items[gifEditor.index]
+  let handle=layer.querySelector('#gifDrag')
+  if(!handle){
+    layer.classList.add('placing')
+    for(const child of canvas.children)if(child!==layer)child.inert=true
+    layer.insertAdjacentHTML('beforeend',`<button type="button" id="gifDrag" aria-label="GIF 위치 이동" title="GIF를 끌거나 방향키로 옮기기">${icon('move',19)}</button>
+      <div class="gifPlacementBar">
+        <p>GIF를 끌어 원하는 곳에 놓으세요.</p>
+        ${button('cancelGifPlace','취소')}${button('finishGifPlace','완료','primary')}
+      </div>`)
+    handle=layer.querySelector('#gifDrag')
+    bindGifDrag(layer,handle)
+  }
+  handle.style.setProperty('--gif-x',gif.x+'%')
+  handle.style.setProperty('--gif-y',gif.y+'%')
+}
+function bindGifDrag(layer,handle){
+  const gif=gifEditor.items[gifEditor.index]
+  let drag=null
+  const clamp=value=>Math.max(0,Math.min(100,value))
+  const edge=(cursor,offset,size)=>cursor<=2?0:cursor>=size-2?100:clamp((cursor-offset)/size*100)
+  layer.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#gifDrag,.gifMoving')||!e.isPrimary||e.button!==0||drag)return
+    const rect=layer.getBoundingClientRect()
+    drag={id:e.pointerId,x:e.clientX-rect.left-rect.width*gif.x/100,y:e.clientY-rect.top-rect.height*gif.y/100}
+    layer.setPointerCapture(e.pointerId)
+  })
+  layer.addEventListener('pointermove',e=>{
+    if(drag?.id!==e.pointerId)return
+    const rect=layer.getBoundingClientRect()
+    gif.x=edge(e.clientX-rect.left,drag.x,rect.width)
+    gif.y=edge(e.clientY-rect.top,drag.y,rect.height)
+    positionGif()
+  })
+  layer.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null})
+  layer.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();finishGifPlacement(false);return}
+    const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+    if(e.target!==handle||!direction)return
+    e.preventDefault()
+    const step=e.shiftKey?5:1
+    gif.x=clamp(gif.x+direction[0]*step)
+    gif.y=clamp(gif.y+direction[1]*step)
+    positionGif()
+  })
+}
+function addGifs(files){
+  if(!gifEditor||gifWrite)return
+  const additions=[...files].filter(file=>file.type==='image/gif'||!file.type&&/\.gif$/i.test(file.name))
+  if(additions.length!==files.length)toast('GIF 파일을 선택해 주세요.')
+  if(!additions.length)return
+  gifEditor.index=gifEditor.items.length
+  for(const file of additions){
+    const url=URL.createObjectURL(file)
+    gifEditor.urls.push(url)
+    gifEditor.items.push({...defaultGif(gifEditor.screen),name:file.name,file,url})
+  }
+  drawGifEditor()
+}
+async function saveGifs(){
+  if(!gifEditor||gifWrite)return
+  const editor=gifEditor
+  const items=editor.items.map(({x,y,width,screen,name,file})=>({x,y,width,screen,name,file}))
+  const submit=sheet.querySelector('[data-do=saveGif]')
+  submit.disabled=true
+  gifWrite=dbReady.then(conn=>new Promise((resolve,reject)=>{
+    const tx=conn.transaction('media','readwrite')
+    const store=tx.objectStore('media')
+    store.put(items,'homeGifs')
+    store.delete('homeGif')
+    tx.oncomplete=resolve
+    tx.onabort=()=>reject(tx.error)
+  })).then(()=>setPageGifs(items))
+  try{
+    await gifWrite
+    if(gifEditor===editor&&sheet.open)sheet.close()
+  }finally{
+    gifWrite=null
+    submit.disabled=false
+  }
+}
 function positionPhoto(el,crop,ratio){
   if(!el)return
   // Compute against layout size, independent of the short orientation transition.
@@ -353,13 +564,14 @@ function positionPhoto(el,crop,ratio){
   return rect
 }
 
-let working,deviceIndex,drag
-function cropDialog(index){
-  if(!sheet.open)working=draft.crops.map(c=>({...c}))
+let working,deviceIndex,cropMode,drag
+function cropDialog(index,mode=draft.deviceMode){
+  if(!sheet.open||!$('#movePhoto'))working=draft.crops.map(c=>({...c}))
   deviceIndex=index
+  cropMode=mode
   fingers.clear()
   drag=null
-  modal('사진 위치 조정',`<small>${deviceName()}</small>
+  modal('사진 위치 조정',`<div class="cropDevices">${button('adjust:auto','자동','subtle '+(mode==='auto'?'selected':''))}${screens.map((name,i)=>button('adjust:'+i,name,'subtle '+(mode===String(i)?'selected':''))).join('')}</div>
     <div id="movePhoto" class="${deviceClass(index)}" tabindex="0" aria-label="드래그하거나 방향키로 사진 위치 조정"><div inert class="scene">${home(draft.exam,index)}</div></div>
     <div class="line zoom"><label for="zoom">배율</label><input id="zoom" type="range" min="1" max="500" value="${working[index].z}"><output></output></div>
     <div class="line cropTools">${button('fit','사진 전체','subtle')}${button('cover','화면 채우기','subtle')}${button('center','가운데로','subtle')}</div>
@@ -464,7 +676,7 @@ function preview(){
     group.querySelector('.picker').classList.toggle('chosen',!choices.includes(selected))
     if($('#'+field).value!==selected)$('#'+field).value=selected
   })
-  $('.previews .device').innerHTML=home(draft.exam,screenIndex())
+  $('.previews .device').innerHTML=home(draft.exam,chosenIndex(draft))
   updateCutoff()
   stylePreviews()
 }
@@ -481,17 +693,17 @@ function render(){
 function fail(e){console.error(e);toast('저장 공간과 브라우저 권한을 확인해 주세요.')}
 let lastPage='home'
 async function act(action){
-  const [what,id]=action.split(':')
+  const cut=action.indexOf(':'),what=cut<0?action:action.slice(0,cut),id=cut<0?undefined:action.slice(cut+1)
   switch(what){
     case 'home':go('home');break
-    case 'close':dismissSheet();break
+    case 'close':if(sheet.querySelector('#noteForm'))toast('메모를 저장해 주세요.');else dismissSheet();break
     case 'replay':playIntro();break
-    case 'adjustCurrent':cropDialog(screenIndex());break
-    case 'adjust':cropDialog(+id);break
+    case 'adjustCurrent':cropDialog(chosenIndex(draft));break
+    case 'adjust':cropDialog(id==='auto'?screenIndex():+id,id);break
     case 'fit':working[deviceIndex]={...centerCrop(),fit:true};drawCrop();break
     case 'cover':working[deviceIndex]=centerCrop();drawCrop();break
     case 'center':Object.assign(working[deviceIndex],{x:50,y:50});drawCrop();break
-    case 'finishCrop':draft.crops=working;sheet.close();preview();break
+    case 'finishCrop':draft.crops=working;draft.deviceMode=cropMode;sheet.close();preview();break
     case 'timeMode':
       timeMode=!timeMode;timeDay=null;yearMode=marking=false;render();break
     case 'timeDay':
@@ -521,7 +733,9 @@ async function act(action){
     case 'weekMove':go('week',+id?shift(selected,7*Number(id)):today);break
     case 'slot':slot(id);break
     case 'block':case 'chain':case 'editSlot':case 'remove':case 'unlink':case 'mark':case 'special':case 'unmark':
-    case 'view':case 'year':case 'pickMonth':case 'deleteRecord':planAction(what,id);break
+    case 'exportPlan':await exportPlan();break
+    case 'importPlan':$('#planFile').click();break
+    case 'rest':case 'view':case 'year':case 'pickMonth':case 'deleteRecord':planAction(what,id);break
     case 'toggleTimer':
       if(data.start){
         const end=Date.now()
@@ -533,9 +747,15 @@ async function act(action){
     case 'report':go('stats',+id?shift(report,+id):civil);break
     case 'newSubject':case 'rename':subjectDialog(what==='rename');break
     case 'deleteSubject':
-      if((await db('notes','getAll')).some(n=>n.subject===subjectId))return toast('오답을 모두 지운 뒤 삭제할 수 있어요.')
-      if(confirm('이 과목을 삭제할까요?')){
+      if(confirm('이 요약노트와 안에 저장한 오답을 모두 삭제할까요?')){
+        for(const note of (await db('notes','getAll')).filter(n=>n.subject===subjectId))await db('notes','delete',note.id)
         data.subjects=data.subjects.filter(s=>s.id!==subjectId);save();go('notes')
+      }break
+    case 'deleteAllNotes':
+      if(confirm('모든 과목과 오답을 삭제할까요?')){
+        const conn=await dbReady
+        await new Promise((resolve,reject)=>{const tx=conn.transaction('notes','readwrite');tx.objectStore('notes').clear();tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)})
+        data.subjects=[];save();render()
       }break
     case 'edit':case 'newNote':await noteDialog(id);break
     case 'clearNoteFile':editing.file=null;drawAttachment();break
@@ -545,12 +765,31 @@ async function act(action){
       }break
     case 'color':draft.theme=+id;draft.customColor=null;preview();break
     case 'introColor':draft.launchColor=introHex[+id];preview();break
-    case 'resetWall':chooseWallpaper('night');preview();break
+    case 'resetWall':chooseWallpaper(draft.admin?.night?'night':'lake');preview();break
     case 'storeTheme':askTheme();break
     case 'themes':await showThemes();break
     case 'loadTheme':await loadTheme(id);break
+    case 'deleteTheme':await deleteTheme(id);break
     case 'resetData':await resetApp();break
-    case 'controls':controlSettings();break
+    case 'todoSettings':if(data.admin?.todo)todoDialog();break
+    case 'toggleTodo':toggleTodo(+id);break
+    case 'gifSettings':await gifDialog();break
+    case 'merrySettings':merrySettings();break
+    case 'placeGif':startGifPlacement();break
+    case 'cancelGifPlace':finishGifPlacement(false);break
+    case 'finishGifPlace':finishGifPlacement(true);break
+    case 'addDefaultGif':
+      if(gifEditor&&!gifWrite){
+        gifEditor.index=gifEditor.items.length
+        gifEditor.items.push(defaultGif(gifEditor.screen))
+        drawGifEditor()
+      }break
+    case 'removeGif':
+      if(gifEditor&&!gifWrite){
+        gifEditor.items.splice(gifEditor.index,1)
+        selectGifScreen(gifEditor.screen)
+      }break
+    case 'saveGif':await saveGifs();break
     case 'apply':
       if(!$('#settingsDate').value||!$('#settingsDate').checkValidity())return toast('수능 시험일을 확인해 주세요.')
       if(draft.file)await db('media','put',draft.file,'wall')
@@ -599,8 +838,52 @@ root.addEventListener('input',e=>{
   else return
   preview()
 })
+document.addEventListener('input',e=>{
+  if(e.target.id==='adminCode')adminFeature()
+  if(e.target.id==='gifWidth'&&gifEditor&&!gifWrite)gifEditor.items[gifEditor.index].width=+e.target.value
+})
+function setAdminFeature(feature,enabled){
+  data.admin={...initial().admin,...data.admin,[feature.key]:enabled}
+  const settingId={chat:'quickChatSetting',gif:'quickGifSetting',merry:'quickMerrySetting'}[feature.key]
+  const setting=settingId&&document.getElementById(settingId)
+  if(setting)setting.hidden=!enabled
+  const bg=enabled?'night':'lake'
+  if(feature.key==='night'&&!data.photo){data.bg=bg;data.crops=null}
+  if(draft){
+    draft.admin=data.admin
+    if(feature.key==='night'&&!draft.photo)chooseWallpaper(bg)
+    preview()
+  }
+  save()
+  if(feature.key==='merry')document.dispatchEvent(new Event('merrypermissionchange'))
+  if(page==='home')render()
+  else positionGif()
+}
 document.addEventListener('change',async e=>{
+  if(e.target.id==='planFile'){const file=e.target.files[0];e.target.value='';if(file)await importPlan(file);return}
   const input=e.target
+  const feature=input.closest('#adminFeature')&&adminCords.find(entry=>entry.id===input.id)
+  if(feature){setAdminFeature(feature,input.checked);return}
+  if(input.id==='gifFile'){
+    addGifs(input.files)
+    input.value=''
+    return
+  }
+  if(input.id==='gifChoice'){
+    if(gifEditor&&!gifWrite){
+      gifEditor.index=+input.value
+      drawGifEditor()
+      $('#gifChoice').focus()
+    }
+    return
+  }
+  if(input.id==='gifScreen'){
+    if(gifEditor&&!gifWrite){
+      selectGifScreen(input.value)
+      $('#gifScreen').focus()
+    }
+    return
+  }
   if(input.id==='settingsDate' && input.value && input.checkValidity()){draft.exam=input.value;preview()}
   if(input.id!=='noteFile'&&input.id!=='wallFile')return
   const file=input.files?.[0]
@@ -625,6 +908,7 @@ sheet.addEventListener('submit',async e=>{
   const f=e.target,id=f.dataset.id
   try{
     if(f.id==='themeForm'){await storeTheme();return}
+    if(f.id==='todoForm'){saveTodos(f.elements.todoText.value);return}
     if(f.id==='noteForm'){
       editing.text=$('#memo').value.trim()
       if(!editing.text&&!editing.file)return toast('사진이나 메모를 추가해 주세요.')
@@ -641,8 +925,7 @@ sheet.addEventListener('submit',async e=>{
       if(f.id==='specialForm'){
         const text=$('#specialName').value.trim()
         if(!text)return $('#specialName').focus()
-        data.special[id]=text
-        marking=false
+        data.special[id]=[...specials(id),text]
       }
       if(f.id==='examForm')data.exam=$('#target').value
       if(f.id==='subjectForm'){
@@ -720,7 +1003,7 @@ window.addEventListener('resize',resizeApp)
 function syncIntroWall(){
   const layer=$('#splash .intro-wall')
   const config=draft||data,src=draft?draft.wall:wallpaper
-  const crop=cropFor(config)
+  const crop=cropFor(config,chosenIndex(config))
   paintWallpaper(layer,config,src,crop)
   const region=photoSampler(layer.getBoundingClientRect(),src?(draft?.palette||palette):stock(config).palette,src?config.ratio:stock(config).ratio,crop)
   const tint=colorInfo(config.launchColor||introHex[config.theme]).light
@@ -752,6 +1035,7 @@ async function playIntro(){
 document.addEventListener('visibilitychange',()=>splash.classList.toggle('paused',document.hidden))
 splash.addEventListener('click',()=>{++introRun;splash.hidden=true})
 const readyWall=loadWallpaper().then(()=>{if(!splash.hidden)syncIntroWall()}).catch(fail)
+const gifReady=loadGif().catch(fail)
 if(data.intro)playIntro()
 else splash.hidden=true
 window.addEventListener('pageshow',e=>{if(e.persisted && data.intro && page==='home')playIntro()})

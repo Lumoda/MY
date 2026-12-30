@@ -3,17 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#ede7ff">
+  <meta name="theme-color" content="#777098">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="L.Scheduler">
   <title>L.Scheduler</title>
   <link rel="icon" href="icon.png">
-  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="player.css">
   <link rel="stylesheet" href="features.css">
-  <link rel="preload" as="image" href="night.jpg">
+  <link rel="preload" as="image" href="lake.png">
 </head>
 <body>
 
@@ -66,9 +67,12 @@
       </div>
       <strong>L.Scheduler</strong>
     </div>
+    <small class="releaseStamp"><span>RELEASE</span> <b id="releaseNumber"></b></small>
   </div>
+  <script src="release.js"></script>
   <script src="model.js"></script>
   <script src="planner.js"></script>
+  <script src="developer-mode.js"></script>
   <script src="appearance.js"></script>
   <script src="app.js"></script>
   <script src="player.js"></script>

@@ -22,8 +22,7 @@ function calendar(){
   const start=sunday(month)
   const end=new Date(+month.slice(0,4),+month.slice(5,7),0)
   const cells=Math.ceil((end.getDate()+date(month).getDay())/7)*7
-  const toggle=`<button type="button" class="pill mode" data-do="timeMode" aria-pressed="${timeMode}">${icon('stats',18)}스크린 타임</button>`
-  const wrap=content=>frame('캘린더',`<section class="glass panel calendarPanel">${viewPicker(yearMode?2:1)}${content}</section>`,toggle)
+  const wrap=content=>frame('캘린더',`<section class="glass panel calendarPanel">${content}</section>`,screenTime(true),'home','',viewPicker(yearMode?2:1))
   if(yearMode)return wrap(yearCalendar())
   const dates=Array.from({length:cells},(_,i)=>shift(start,i))
   const now=Date.now()
@@ -41,10 +40,10 @@ function calendar(){
           <i><b style="width:${ms?Math.max(5,ms/peak*100):0}%"></b></i>`,
           base+(day===civil?'now ':'')+(ms?'recorded ':'')+(timeDay===day?'picked':''),fmt(day)+' 공부 시간 '+full)
       }
-      const {rows,perfect}=agenda(data,day),special=data.special[day]
-      const badge=special?`<span class="specialLabel">${escapeHTML(special)}</span>`:''
+      const {rows,perfect}=agenda(data,day),special=specials(day)
+      const badge=special.map(label=>`<span class="specialLabel">${escapeHTML(label)}</span>`).join('')
       return button((marking?'special:':'week:')+day,`<strong>${+day.slice(8)}</strong>${badge}${rows.map(t=>`<span class="${t.done && t.done<=day?'strike':''}">${t.origin<day?'↳ ':''}${escapeHTML(t.text)}</span>`).join('')}`,
-        base+(perfect?'perfect ':'')+(day===today?'now':''),fmt(day)+' '+(marking?'특별한 날 편집':'주간 일정')+(special?' · '+escapeHTML(special):''))
+        base+(perfect?'perfect ':'')+(day===today?'now':''),fmt(day)+' '+(marking?'특별한 날 편집':'주간 일정')+(special.length?' · '+escapeHTML(special.join(', ')):''))
     }).join('')}</div>
     ${timeMode?`<footer class="spread line"><span>월간 공부 시간</span><b>${duration(total)}</b></footer>
       ${timeDay?dayDetail(timeDay):''}`:
@@ -52,11 +51,13 @@ function calendar(){
         <button data-do="mark" aria-pressed="${marking}"><i></i> 특별한 날</button></footer>`}`)
 }
 function specialEditor(day){
-  const value=data.special[day]||''
+  const labels=specials(day)
   modal('특별한 날',`<form id="specialForm" data-id="${day}"><label>${fmt(day,true)}
-    <input autofocus id="specialName" maxlength="50" required value="${escapeHTML(value)}" placeholder="이름"></label>
-    <div class="line">${value?button('unmark:'+day,'삭제'):''}<button class="primary grow">저장</button></div></form>`)
+    <input autofocus id="specialName" maxlength="50" required placeholder="이름"></label>
+    <div class="specialList">${labels.map((label,i)=>`<div class="line spread"><span>${escapeHTML(label)}</span>${button('unmark:'+day+':'+i,'삭제','subtle danger')}</div>`).join('')}</div>
+    <div class="line"><button class="primary grow">추가</button></div></form>`)
 }
+function specials(day){const value=data.special[day];return Array.isArray(value)?value:typeof value==='string'&&value?[value]:[]}
 function dayDetail(day){
   const {rows,total}=records(data,day)
   return `<section class="detail"><div class="spread line"><h3>${fmt(day)} · ${duration(total)}</h3>${circle('timeDay:'+day,'close','기록 접기')}</div>
@@ -70,17 +71,17 @@ function recordList(rows,day){
 function removeRecord(i){
   const entry=data.sessions[i]
   if(!entry)return
-  if(!confirm(fmt(key(new Date(entry.start)),true)+' '+clock(entry.start)+' – '+clock(entry.end)+'\n이 측정 기록 전체를 삭제할까요?'))return
+  if(!confirm(fmt(key(new Date(entry.start)),true)+' '+clock(entry.start)+' – '+clock(entry.end)+'\n이 측정 기록을 삭제할까요?'))return
   data.sessions.splice(i,1)
   save();render()
 }
 function cellStyle(id){
   const day=id.slice(0,10),h=+id.slice(11),t=data.tasks[id],lock=data.locked[id]
   if(!t&&!lock)return ''
-  const join=other=>lock?data.locked[other]:t.group&&data.tasks[other]?.group===t.group
-  let cls=lock?'locked':'planned'
+  const join=other=>lock?data.locked[other]===lock:t.group&&data.tasks[other]?.group===t.group
+  let cls=lock?(lock==='rest'?'locked resting':'locked'):'planned'
   if(h>7&&join(day+'-'+(h-1)))cls+=' above'
-  if(h<(data.late?24:23)&&join(day+'-'+(h+1)))cls+=' below'
+  if(h<(data.late?25:23)&&join(day+'-'+(h+1)))cls+=' below'
   if(lock&&day!==sunday(day)&&join(shift(day,-1)+'-'+h))cls+=' beside'
   return cls
 }
@@ -89,35 +90,35 @@ function week(){
   const carried=dates.flatMap(day=>agenda(data,day).rows.filter(t=>t.origin<day).map(t=>({...t,day})))
   const tool=(action,name,symbol,active)=>`<button type="button" class="pill planTool" aria-pressed="${active}" data-do="${action}">${icon(symbol,16)}${name}</button>`
   return frame('주간 일정',`<section class="glass panel weekPanel">
-    ${viewPicker(0)}
     <div class="spread line bar"><h2>${fmt(dates[0])} – ${fmt(dates[6])}</h2>${arrows('weekMove','주')}</div>
-    <div class="line spread tools"><small>${blocking?'제외할 칸을 선택하세요.':linking?'같은 날의 칸을 이어서 선택하세요.':'빈칸을 눌러 일정을 입력하세요.'}</small>
-      <div class="line">${tool('chain','연속','chain',linking)}${tool('block','시간 제외','lock',blocking)}</div></div>
-    <div class="tableBox ${blocking?'excluding':linking?'linking':''}"><table><thead><tr><th>시간</th>${dates.map((d,i)=>`<th class="${d===today?'current':''}">${days[i]} <span>${+d.slice(8)}</span></th>`).join('')}</tr></thead>
+    <div class="line spread tools"><small>${blocking==='rest'?'휴식할 칸을 선택하세요.':blocking?'제외할 칸을 선택하세요.':linking?'같은 날의 칸을 이어서 선택하세요.':'빈칸을 눌러 일정을 입력하세요.'}</small>
+      <div class="line">${tool('chain','연속','merge',linking)}${tool('rest','휴식','clock',blocking==='rest')}${tool('block','제외','lock',blocking===true)}</div></div>
+    <div class="tableBox ${blocking==='rest'?'excluding restMode':blocking?'excluding':linking?'linking':''}"><table><thead><tr><th>시간</th>${dates.map((d,i)=>`<th class="${d===today?'current':''}">${days[i]} <span>${+d.slice(8)}</span></th>`).join('')}</tr></thead>
     <tbody>${slots.map(h=>`<tr><th>${timeLabel(h)}</th>${dates.map(d=>{
       const id=d+'-'+h, task=data.tasks[id],locked=data.locked[id],cls=cellStyle(id)
       const inactive=blocking?!!task:locked
-      const content=locked?icon('lock',17):cls.includes('above')?'':escapeHTML(task?.text||'')
-      return `<td data-slot="${id}" class="${cls}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
+      const span=task?.group?spanOf(data,id):null
+      const center=span?span.hour+Math.floor((span.end-span.hour-1)/2):h
+      const content=locked?icon(locked==='rest'?'clock':'lock',17):task&&h===center?`<span class="slotText${span&&(span.end-span.hour)%2===0?' betweenRows':''}">${escapeHTML(task.text)}</span>`:''
+      return `<td data-slot="${id}" class="${cls}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked==='rest'?'휴식':locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
     }).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr class="limit"><th>${data.late?'01:00':'00:00'}</th><td colspan="7"></td></tr>
-      <tr><th>합계</th>${dates.map(d=>`<td>${free(data,d)}시간</td>`).join('')}</tr></tfoot></table></div>
+    <tfoot><tr><th aria-label="공부 가능 시간"></th>${dates.map(d=>`<td>${free(data,d)}시간</td>`).join('')}</tr></tfoot></table></div>
     <footer class="weekTotal"><b>주 ${dates.reduce((n,d)=>n+free(data,d),0)}시간</b></footer>
     ${carried.length?`<details><summary>이월된 일정 보기</summary>${carried.map(t=>button('editSlot:'+t.id,fmt(t.day)+' · '+escapeHTML(t.text),'task '+(t.done===t.day?'strike':''))).join('')}</details>`:''}
-    </section>`,'','backMonth','wide')
+    </section>`,'','backMonth','wide',viewPicker(0))
 }
 function slot(id){
   if(blocking){
     if(data.tasks[id])return
-    setExclusions([id],!!data.locked[id]);return
+    setExclusions([id],data.locked[id]===blocking);return
   }
   if(linking){linkSlots(id,id);return}
   slotEditor(spanOf(data,id).ids)
 }
 function setExclusions(ids,erase){
   for(const id of ids){
-    if(erase)delete data.locked[id]
-    else data.locked[id]=true
+    if(erase){if(data.locked[id]===blocking)delete data.locked[id]}
+    else data.locked[id]=blocking
   }
   save()
   // Update neighbours in place so a tap doesn't recreate or shrink the grid.
@@ -128,8 +129,8 @@ function setExclusions(ids,erase){
     if(cell.className===cls)continue
     cell.className=cls
     const button=cell.firstElementChild
-    button.innerHTML=data.locked[id]?icon('lock',17):''
-    button.setAttribute('aria-label',fmt(id.slice(0,10))+' '+timeLabel(+id.slice(11))+' '+(data.locked[id]?'제외됨':'일정 추가'))
+    button.innerHTML=data.locked[id]?icon(data.locked[id]==='rest'?'clock':'lock',17):''
+    button.setAttribute('aria-label',fmt(id.slice(0,10))+' '+timeLabel(+id.slice(11))+' '+(data.locked[id]==='rest'?'휴식':data.locked[id]?'제외됨':'일정 추가'))
   }
   const counts=weekOf(selected).map(day=>free(data,day))
   root.querySelectorAll('tfoot tr:last-child td').forEach((cell,i)=>cell.textContent=counts[i]+'시간')
@@ -222,7 +223,7 @@ function setupBrush(){
     e.preventDefault()
     const box=cell.closest('.tableBox'),anchor={row:cell.parentElement.sectionRowIndex,col:cell.cellIndex-1}
     const id=cell.dataset.slot
-    drag={box,rows:box.querySelector('tbody').rows,anchor,...anchor,id,pointer:e.pointerId,erase:!!data.locked[id],seen:new Set(),x:e.clientX,y:e.clientY}
+    drag={box,rows:box.querySelector('tbody').rows,anchor,...anchor,id,pointer:e.pointerId,erase:data.locked[id]===blocking,seen:new Set(),x:e.clientX,y:e.clientY}
     box.setPointerCapture(e.pointerId)
     paint(anchor.row,anchor.col)
   })
@@ -260,9 +261,13 @@ function planAction(what,id){
     case 'pickMonth':yearMode=false;go('calendar',id);break
     case 'mark':marking=!marking;render();break
     case 'special':specialEditor(id);break
-    case 'unmark':delete data.special[id];marking=false;save();sheet.close();render();break
+    case 'unmark':{
+      const [day,index]=id.split(':');const labels=specials(day);labels.splice(+index,1)
+      if(labels.length)data.special[day]=labels;else delete data.special[day]
+      save();specialEditor(day);render();break
+    }
     case 'chain':linking=!linking;blocking=false;linkAnchor=null;render();break
-    case 'block':blocking=!blocking;linking=false;linkAnchor=null;render();break
+    case 'rest':case 'block':{const mode=what==='rest'?'rest':true;blocking=blocking===mode?false:mode} linking=false;linkAnchor=null;render();break
     case 'editSlot':slotEditor(spanOf(data,id).ids);break
     case 'remove':case 'unlink':
       for(const k of spanOf(data,id).ids){
@@ -272,4 +277,45 @@ function planAction(what,id){
       save();sheet.close();render();break
     case 'deleteRecord':removeRecord(+id);break
   }
+}
+
+async function exportPlan(){
+  const {tasks,locked,special,late}=data
+  const file=new File([JSON.stringify({format:'L.Scheduler/calendar/1',tasks,locked,special,late})],
+    'L.Scheduler-calendar-'+key()+'.json',{type:'application/json'})
+  if(navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file]});return}
+    catch(error){if(error.name==='AbortError')return}
+  }
+  const url=URL.createObjectURL(file),link=document.createElement('a')
+  link.href=url;link.download=file.name;link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+function calendarSnapshot(value){
+  const check=valid=>{if(!valid)throw Error('calendar')}
+  const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&key(date(s))===s
+  const validSlot=s=>validDay(s.slice(0,10))&&/^-(?:[7-9]|1\d|2[0-5])$/.test(s.slice(10))
+  const entries=obj=>{check(obj&&typeof obj==='object'&&!Array.isArray(obj));return Object.entries(obj)}
+  check(value.format==='L.Scheduler/calendar/1'&&typeof value.late==='boolean')
+  const result={tasks:{},locked:{},special:{},late:value.late}
+  for(const [id,t] of entries(value.tasks)){
+    check(validSlot(id)&&t&&typeof t.text==='string'&&t.text.length<=100&&(t.done==null||validDay(t.done))&&(t.group==null||typeof t.group==='string'))
+    result.tasks[id]={text:t.text,done:t.done||null,group:t.group||null}
+  }
+  for(const [id,kind] of entries(value.locked)){
+    check(validSlot(id)&&!result.tasks[id]&&(kind===true||kind==='rest'));result.locked[id]=kind
+  }
+  for(const [day,labels] of entries(value.special)){
+    const list=Array.isArray(labels)?labels:[labels]
+    check(validDay(day)&&list.every(s=>typeof s==='string'&&s.length<=50));result.special[day]=list
+  }
+  return result
+}
+async function importPlan(file){
+  try{
+    const snapshot=calendarSnapshot(JSON.parse(await file.text()))
+    if(!confirm('이 기기의 캘린더 일정을 파일의 일정으로 교체할까요?'))return
+    Object.assign(data,snapshot)
+    if(save()){today=studyDay(new Date(),data.late);render();toast('캘린더 일정을 가져왔어요.')}
+  }catch{toast('L.Scheduler에서 내보낸 캘린더 파일을 선택해 주세요.')}
 }

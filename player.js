@@ -2,6 +2,8 @@
 ;(()=>{
   const token=document.querySelector('meta[name="local-media"]')?.content
   const audio=new Audio()
+  audio.hidden=true
+  document.body.append(audio)
   const picker=document.createElement('input')
   picker.type='file'
   picker.multiple=true
@@ -40,6 +42,7 @@
       <button data-key="pick">${icon('add',17)}오디오 열기</button>
       <button data-key="system" hidden>Windows 재생</button>
       <div class="queue"><button data-key="previous">이전</button><small class="source"></small><button data-key="next">다음</button></div>
+      <div class="merrySongList" hidden></div>
       <button data-key="fold">접기</button>
     </div></div>`
   const find=selector=>player.querySelector(selector)
@@ -91,11 +94,30 @@
   function openList(open){
     player.classList.toggle('listing',open)
     keyButton('list').setAttribute('aria-expanded',String(open))
+    if(open)showMerryList()
+  }
+  function showMerryList(){
+    const list=find('.merrySongList')
+    const songs=data.admin?.merry?merryTracks:[]
+    list.hidden=!songs.length
+    list.replaceChildren()
+    if(!songs.length)return
+    const label=document.createElement('small')
+    label.textContent='메리 노래'
+    list.append(label)
+    for(const {id,title} of songs){
+      const track=document.createElement('button')
+      track.type='button'
+      track.dataset.key='merryTrack'
+      track.dataset.track=id
+      track.textContent=title
+      list.append(track)
+    }
   }
   const image=find('img')
   const handle=()=>document.querySelector('#app>.home .sideLines')
   const isOpen=()=>deck.isConnected&&deck.classList.contains('open')
-  let files=[],index=-1,objectURL='',system=!!token,current=null,coverId='',poll=0,version=0,dragging=false,warning=''
+  let tracks=[],index=-1,objectURL='',system=!!token,current=null,coverId='',poll=0,version=0,dragging=false,warning=''
   const time=t=>{
     const s=Math.max(0,Math.floor(t||0))
     return (s>=3600?Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60):Math.floor(s/60))+':'+pad(s%60)
@@ -131,7 +153,7 @@
         if(offset>=0)art=new Blob([frame.subarray(offset)],{type:frame[offset]===255?'image/jpeg':'image/png'})
       }
     }
-    if(files[index]!==file||system)return
+    if(tracks[index]?.file!==file||system)return
     tags=result
     if(art){artURL=URL.createObjectURL(art);setCover(artURL)}
     local()
@@ -140,7 +162,7 @@
   function show(item){
     current=item
     const active=!!item?.active
-    const selected=files[index]
+    const selected=tracks[index]
     const title=active?(item.title||'재생 중인 오디오'):''
     const by=active?(item.artist||item.album||(system?'Windows 미디어':'오디오 파일')):warning
     if(find('strong').textContent!==title)find('strong').textContent=title
@@ -148,9 +170,10 @@
     if(find('.names small').textContent!==by)find('.names small').textContent=by
     keyButton('open').hidden=active
     player.classList.toggle('emptyPlayer',!active)
+    player.classList.toggle('merryPlaying',active&&!system&&!!selected?.cover)
     setVolume()
     keyButton('system').hidden=!token||system
-    find('.source').textContent=active?(system?'Windows':selected?((index+1)+' / '+files.length):''):''
+    find('.source').textContent=active?(system?'Windows':selected?((index+1)+' / '+tracks.length):''):''
     if(!active){setCover(null);coverId='';dragging=false}
     const duration=active&&Number.isFinite(item.duration)?item.duration:0
     const pos=Math.max(0,Math.min(duration,item?.position||0))
@@ -176,7 +199,9 @@
     find('.times span:last-child').textContent=duration?'−'+time(duration-position):'–:––'
   }
   function trackInfo(){
-    const file=files[index]
+    const track=tracks[index]
+    if(track.id)return {title:track.title,artist:'메리 노래',album:''}
+    const file=track.file
     const name=file?.name.replace(/\.[^.]+$/,'')||''
     const parts=name.split(' - ')
     return {title:tags.title||(parts.length>1?parts.slice(1).join(' - '):name),
@@ -185,21 +210,24 @@
   }
   function local(){
     if(system)return
-    const track=files[index]&&trackInfo()
+    const track=tracks[index]&&trackInfo()
     show(track?{active:true,title:track.title,artist:warning||track.artist,
       duration:audio.duration,position:audio.currentTime,playing:!audio.paused,
-      seek:true,previous:true,next:index+1<files.length,toggle:true}:null)
+      seek:true,previous:true,next:index+1<tracks.length,toggle:true}:null)
   }
   // The system controls follow local audio even when the player card is closed.
   const session=navigator.mediaSession
   function publishTrack(){
-    if(!session||!window.MediaMetadata||system||!files[index])return
+    if(!session||!window.MediaMetadata||system||!tracks[index])return
     try{
-      session.metadata=new MediaMetadata({...trackInfo(),artwork:artURL?[{src:artURL}]:[]})
+      const cover=tracks[index].cover
+      const artwork=cover?[{src:new URL(cover,document.baseURI).href,sizes:'1280x720',type:'image/png'}]:
+        artURL?[{src:artURL}]:[]
+      session.metadata=new MediaMetadata({...trackInfo(),artwork})
     }catch{ /* Metadata is optional for local playback. */ }
   }
   function syncPlayback(){
-    if(!session||system||!files[index])return
+    if(!session||system||!tracks[index])return
     session.playbackState=audio.paused||audio.ended?'paused':'playing'
     const {duration,currentTime,playbackRate}=audio
     if(Number.isFinite(duration)&&duration>0&&Number.isFinite(currentTime)&&playbackRate){
@@ -221,7 +249,7 @@
       seekbackward:({seekOffset=10}={})=>seekLocal(audio.currentTime-seekOffset),
       seekforward:({seekOffset=10}={})=>seekLocal(audio.currentTime+seekOffset),
       seekto:({seekTime,fastSeek})=>seekLocal(seekTime,fastSeek),
-      previoustrack:previous,nexttrack:index+1<files.length?()=>load(index+1):null
+      previoustrack:previous,nexttrack:index+1<tracks.length?()=>load(index+1):null
     }
     for(const [name,handler] of Object.entries(actions)){
       try{session.setActionHandler(name,enabled?handler:null)}catch{ /* Supported actions vary by browser. */ }
@@ -242,17 +270,19 @@
     local()
   }
   function load(i){
-    if(!files[i])return
+    const track=tracks[i]
+    if(!track)return
     openList(false)
-    system=false;version++;clearTimeout(poll);index=i;warning='';coverId='';setCover(null)
+    system=false;version++;clearTimeout(poll);index=i;warning='';coverId=''
+    setCover(track.cover)
     if(artURL)URL.revokeObjectURL(artURL)
     artURL='';tags={}
     if(objectURL)URL.revokeObjectURL(objectURL)
-    objectURL=URL.createObjectURL(files[i])
-    audio.src=objectURL
+    objectURL=track.file?URL.createObjectURL(track.file):''
+    audio.src=objectURL||track.src
     local()
     start()
-    readTags(files[i]).catch(()=>{})
+    if(track.file&&!track.id)readTags(track.file).catch(()=>{})
     connectSession(true)
   }
   function previous(){
@@ -266,7 +296,18 @@
   audio.addEventListener('ended',()=>{if(!system)load(index+1)})
   picker.addEventListener('change',()=>{
     if(!picker.files.length)return
-    files=Array.from(picker.files);picker.value='';load(0)
+    tracks=Array.from(picker.files,file=>({file}));picker.value='';load(0)
+  })
+  document.addEventListener('merrypermissionchange',()=>{
+    if(player.classList.contains('listing'))showMerryList()
+    if(data.admin?.merry||!tracks[index]?.id)return
+    tracks=[];index=-1
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+    if(objectURL)URL.revokeObjectURL(objectURL)
+    objectURL=''
+    if(!system){warning='';connectSession(false);local()}
   })
   async function request(op){
     const r=await fetch('/media/'+op,{method:'POST',headers:{'X-Player':token},cache:'no-store'})
@@ -307,7 +348,6 @@
   const moon=glyph('M20 15.6A9 9 0 0 1 8.4 4a9 9 0 1 0 11.6 11.6')
   const chat='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M21 11.5c0 5-4 8.5-9 8.5a10 10 0 0 1-4-.8L3 21l1.5-5A8 8 0 0 1 3 11.5C3 6.8 7 3 12 3s9 3.8 9 8.5Z"/><path d="M7 11.5h2m2 0h2m2 0h2"/></svg>'
   const device='<svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><rect x="4.5" y="2.5" width="15" height="19" rx="3.2"/><path d="M9 18.2h6M8.5 10.5l2.5 2.7 4.8-5" stroke-linejoin="round" stroke-linecap="round"/></svg>'
-  const chatURL='codex://threads/01a2c163-d17b-7c63-937a-9ba825e71826'
   let storageStatus=''
   async function checkStorage(){
     try{
@@ -338,6 +378,8 @@
   }
   function mountDeck(button){
     const enabled={...initial().controls,...data.controls}
+    enabled.chat=data.admin?.chat&&enabled.chat!==false
+    enabled.todo=data.admin?.todo
     if(!deck.isConnected){
       player.classList.remove('open')
       deck.classList.remove('open')
@@ -348,9 +390,10 @@
       dark:`<button type="button" class="quickDark"><span>${moon}</span><b>다크 모드</b><small></small></button>`,
       date:`<button type="button" data-do="calendar" class="quickDate">${icon('calendar',24)}<b data-info="day"></b><small data-info="weekday"></small></button>`,
       device:`<div class="quickDevice">${device}<b data-info="device"></b><small data-info="connection"></small></div>`,
-      chat:`<a class="quickChat" href="${chatURL}" title="Codex에서 이 대화 열기">${chat}<b>대화로 이동</b><small>Codex ↗</small></a>`
+      chat:`<a class="quickChat" href="codex://threads/01a2c163-d17b-7c63-937a-9ba825e71826" title="이 대화 열기">${chat}<b>대화로 이동</b><small>Codex ↗</small></a>`,
+      todo:`<button type="button" data-do="todoSettings" class="quickTodo">${icon('today',24)}<b>${todoName}</b></button>`
     }
-    tiles.innerHTML=Object.keys(parts).filter(k=>enabled[k]).map(k=>parts[k]).join('')
+    tiles.innerHTML=Object.entries(parts).filter(([name])=>enabled[name]).map(([,tile])=>tile).join('')
     player.hidden=!enabled.music
     tiles.hidden=!tiles.childElementCount
     const narrow=tiles.querySelectorAll(':scope > :not(.wideTile)')
@@ -368,6 +411,7 @@
     deckEdges()
   }
   tiles.addEventListener('click',e=>{
+    if(e.target.closest('.quickTodo')){toggleCard(false);return}
     if(!e.target.closest('.quickDark'))return
     data.dark=!data.dark
     save();theme(data);updateCards()
@@ -414,9 +458,16 @@
     settleBars(button,open)
   }
   player.addEventListener('click',e=>{
-    const action=e.target.closest('button')?.dataset.key
+    const target=e.target.closest('button')
+    const action=target?.dataset.key
     if(!action)return
     if(action==='list'){openList(!player.classList.contains('listing'));return}
+    if(action==='merryTrack'){
+      if(!data.admin?.merry)return
+      const song=merryTracks.findIndex(track=>track.id===target.dataset.track)
+      if(song>=0){tracks=merryTracks;load(song)}
+      return
+    }
     if(action==='route'){chooseOutput();return}
     if(action==='mute'){audio.muted=!audio.muted;return}
     if(action==='louder'){audio.muted=false;audio.volume=Math.min(1,audio.volume+.1);return}

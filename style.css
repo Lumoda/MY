@@ -6,12 +6,12 @@
   color:var(--ink);letter-spacing:-.035em; -webkit-text-size-adjust:100%; background:var(--soft)
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 90% 10%,var(--soft),transparent 60%),linear-gradient(150deg,white 36%,hsl(var(--h) 100% 91%));background-attachment:fixed}
+body{margin:0;min-height:100dvh;background:hsl(var(--h) 26% 97%)}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;min-width:0}
 button,.upload{cursor:pointer;touch-action:manipulation}
-button{border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;padding:0;transition:transform .18s,background-color .2s,box-shadow .2s}
+button{border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;padding:0;transition:background-color .2s,box-shadow .2s,filter .16s}
 button:disabled{cursor:default}
-button:not(:disabled):active,.upload:active{transform:scale(.96)}
+button:not(:disabled):active,.upload:active{filter:brightness(.91)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,.upload:focus-within{outline:3px solid var(--accent);outline-offset:2px}
 button svg,.line svg{flex:none}
 .glass,.pill,.upload{background:linear-gradient(140deg,#fffd,#ffffff91);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);border:1px solid #fffe;box-shadow:inset 0 1px 2px white,var(--shadow)}
@@ -40,6 +40,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 .intro-wall{position:absolute;inset:0;z-index:-2;background:var(--soft) url(lake.png) center 48%/cover no-repeat;
   filter:hue-rotate(var(--rotate)) blur(clamp(12px,3cqmin,32px))}
 #splash::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent),color-mix(in srgb,var(--launch,#e3d9ff) 68%,transparent))}
+.releaseStamp{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;font:600 13px/1.2 ui-monospace,monospace;letter-spacing:.06em}
+.releaseStamp span{font-size:10px;letter-spacing:.2em;border-right:1px solid currentColor;padding-right:10px}
+#splash.play .releaseStamp{animation:softIn .55s .25s both}
 .identity{display:grid;justify-items:center;gap:clamp(10px,1.8vh,16px);opacity:0}
 #splash .mark{width:min(44vw,39vh,184px);overflow:visible;--detail:white;filter:drop-shadow(0 1px 1.4px #30175052)}
 #splash strong{font:600 clamp(26px,4.3vh,36px)/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.055em;text-align:center;max-width:90vw;overflow-wrap:anywhere}
@@ -120,7 +123,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   .circle:hover,.pill:hover,.folder:hover,.entry:hover,.day:hover,.task:hover,.upload:hover{background-color:#fff}
   .primary:hover{filter:brightness(1.05)}
 }
-.launch:not(:disabled):active{background:#ffffffac;transform:scale(.91)}
+.launch:not(:disabled):active{background:#ffffffac}
 .home .glass{
   --base:white;--ink-base:#17161c;--rim:#ffffffa3;--shine:#ffffff87;--hover:#ffffff5e;--glow:#ffffff54;
   color:color-mix(in srgb,var(--ink-base) 94%,var(--local,var(--soft)));
@@ -288,22 +291,22 @@ progress::-webkit-progress-value{background:var(--accent)}
 .previews>div:last-child{width:26%}
 .previews small{display:block;margin-top:14px}
 .device{width:100%;height:auto;aspect-ratio:16/10;border-radius:10px;border:3px solid var(--ink);box-shadow:var(--shadow);pointer-events:none}
-.d1{aspect-ratio:393/852}.d2{aspect-ratio:834/1194}
+.d1{aspect-ratio:393/852}.d2{aspect-ratio:4/3}.d3{aspect-ratio:834/1194}
 .device .home{--target:4.55cqw;--space:1.9cqw}
 .device .countdown{left:var(--space);top:var(--space);min-height:3.85cqw;font-size:1.65cqw}
 .device .rail{right:var(--space)}
 .device .home .glass{border-width:.1cqw;box-shadow:inset 0 0 .15cqw white,0 .2cqw 1cqw #30205122;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .d1 .home{--target:12.5cqw;--space:4.58cqw}
 .d1 .countdown{min-height:11.2cqw;font-size:4.58cqw}
-.d2 .home{--target:7.45cqw;--space:3.1cqw}
-.d2 .countdown{min-height:6.4cqw;font-size:2.6cqw}
+.d2 .home,.d3 .home{--target:7.45cqw;--space:3.1cqw}
+.d2 .countdown,.d3 .countdown{min-height:6.4cqw;font-size:2.6cqw}
 /* The touch bar hugs the bottom edge; the safe area belongs to the material. */
 :root{--bar-height:56px;--symbol:24px;--safe-bottom:env(safe-area-inset-bottom,0px)}
 :root:has(#app.phone){--bar-height:54px;--symbol:clamp(21px,5.9vw,24px)}
 :root:has(#app.touch>.page){scroll-padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px)}
 .d0{--bar-height:4.1cqw;--symbol:1.76cqw;--safe-bottom:0px}
 .d1{--bar-height:13.75cqw;--symbol:5.9cqw;--safe-bottom:0px}
-.d2{--bar-height:6.72cqw;--symbol:2.88cqw;--safe-bottom:0px}
+.d2,.d3{--bar-height:6.72cqw;--symbol:2.88cqw;--safe-bottom:0px}
 #app>.tabs,.home .rail.tabs,.device .home .rail.tabs{
   position:absolute;inset:auto 0 0;translate:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
   gap:0;align-items:stretch;z-index:3;padding:0 max(1.2%,env(safe-area-inset-right)) var(--safe-bottom) max(1.2%,env(safe-area-inset-left));
@@ -331,7 +334,7 @@ progress::-webkit-progress-value{background:var(--accent)}
 .rail.tabs .running:not([aria-current]):after{background:transparent;border:1.5px solid var(--accent)}
 .rail.tabs.on-dark .launch:after{background:var(--soft);border-color:var(--soft)}
 .rail.tabs .launch:not(:disabled):active{transform:none;background:transparent}
-.rail.tabs .launch:active svg{transform:scale(.89)}
+.rail.tabs .launch:active svg{filter:brightness(.85)}
 .rail.tabs .launch:focus-visible{outline-offset:-4px}
 #app.touch>.page{padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 24px)}
 #app.touch .tableBox{max-height:calc(100dvh - 312px - var(--bar-height) - var(--safe-bottom))}
@@ -387,7 +390,6 @@ progress::-webkit-progress-value{background:var(--accent)}
 
 /* Keep the content flat and reserve transparent surfaces for controls. */
 :root{--ink:hsl(var(--h) 19% 14%);--muted:hsl(var(--h) 10% 42%);--border:hsl(var(--h) 24% 72% / .36)}
-body{background:radial-gradient(ellipse 80% 340px at 92% 0,color-mix(in srgb,var(--surround,var(--soft)) 20%,white),transparent),hsl(var(--h) 26% 97%)}
 .panel.glass,.folder.glass,.entry.glass{background:white;border:none;box-shadow:0 2px 5px #28184d06;-webkit-backdrop-filter:none;backdrop-filter:none}
 .page>header{margin-bottom:22px}
 .page h1{font-weight:700}
@@ -397,7 +399,6 @@ body{background:radial-gradient(ellipse 80% 340px at 92% 0,color-mix(in srgb,var
 .arrows .circle.glass{background:none;box-shadow:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none;width:44px;height:44px}
 .arrows .circle:hover{background:var(--soft)}
 .arrows button{color:var(--ink)}
-.mode[aria-pressed=true]{background:var(--accent);color:white;border-color:transparent}
 .month{gap:0}
 .month>b{font-size:14px;font-weight:500;padding-bottom:14px}
 .day{border-radius:0;min-height:clamp(76px,10.6dvh,114px)}
@@ -450,7 +451,7 @@ thead th,tfoot td,tfoot th{background:hsl(var(--h) 38% 97%)}
 .paletteGroup:nth-child(2) .picker.chosen:after{background:var(--launch)}
 .picker:focus-within,.picker.chosen{outline:2px solid var(--ink);outline-offset:2px}
 .titleField{margin-top:22px}
-.page .primary,dialog .primary,.month .day.now strong,.mode[aria-pressed=true],.checked .check,thead th.current{color:var(--accent-ink,white)}
+.page .primary,dialog .primary,.month .day.now strong,.checked .check,thead th.current{color:var(--accent-ink,white)}
 .scene{pointer-events:none;width:100%;height:100%}
 #movePhoto .wall{filter:none}
 #movePhoto .wall:before{display:none}
