@@ -69,7 +69,6 @@ function positionHome(){
   root.classList.toggle('tablet',screen>=2)
   if(screen>=2){
     const viewport=document.documentElement
-    root.style.setProperty('--tablet-layout-height',viewport.clientHeight+'px')
     root.style.setProperty('--tablet-safe-bottom',getComputedStyle(viewport).getPropertyValue('--safe-bottom'))
   }
   const shared=page!=='home'&&data.allPages
@@ -229,6 +228,7 @@ function resizeApp(){
   clearTimeout(tabletResizeTimer)
   const update=()=>{
     tabletResizeLimit=Infinity
+    root.classList.remove('resizing')
     root.style.removeProperty('--tablet-rotation-limit')
     positionHome()
     if(!splash.hidden)syncIntroWall()
@@ -242,6 +242,7 @@ function resizeApp(){
     // Safari emits intermediate viewport sizes during rotation. Crop once after the burst.
     const height=document.documentElement.clientHeight
     if(height>0){
+      root.classList.add('resizing')
       tabletResizeLimit=Math.min(tabletResizeLimit,height)
       root.style.setProperty('--tablet-rotation-limit',tabletResizeLimit+'px')
     }
