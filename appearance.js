@@ -57,10 +57,11 @@ async function loadWallpaper(){
     colors=sampleImage(img)
     ratio=img.naturalWidth/img.naturalHeight
   }
-  if(wallpaper)URL.revokeObjectURL(wallpaper)
+  const previous=wallpaper
   wallpaper=next;palette=colors;data.ratio=ratio
   document.body.classList.toggle('custom',!!wallpaper)
   positionHome()
+  if(previous)URL.revokeObjectURL(previous)
 }
 function positionHome(){
   const screen=screenIndex()
@@ -71,13 +72,16 @@ function positionHome(){
     const viewport=document.documentElement
     root.style.setProperty('--tablet-safe-bottom',getComputedStyle(viewport).getPropertyValue('--safe-bottom'))
   }
-  const shared=page!=='home'&&data.allPages
+  const isHome=page==='home'
+  const shared=!isHome&&data.allPages
   document.body.classList.toggle('wallEverywhere',shared)
   const back=$('#backdrop')
   const themeColor=$('meta[name="theme-color"]')
-  back.hidden=!shared
-  if(shared)paintWallpaper(back,data,wallpaper)
-  if(page!=='home'){
+  const crop=cropFor(data,chosenIndex(data))
+  back.classList.toggle('wallHidden',!isHome&&!shared)
+  back.classList.toggle('homeWall',isHome)
+  paintWallpaper(back,data,wallpaper,crop)
+  if(!isHome){
     themeColor.content=getComputedStyle(document.body).backgroundColor
     const bar=$('#app>nav.tabs')
     if(!bar)root.insertAdjacentHTML('beforeend',navigation(page))
@@ -89,14 +93,14 @@ function positionHome(){
   const tabs=wall.parentElement.querySelector('.tabs')
   if(screen>=2&&tabs)root.append(tabs)
   if(screen<2&&root.querySelector(':scope > .tabs'))wall.parentElement.append(root.querySelector(':scope > .tabs'))
-  const crop=cropFor(data,chosenIndex(data))
-  paintWallpaper(wall,data,wallpaper,crop)
+  // The viewport layer stays mounted between pages. The home node only measures the scene.
+  wall.style.backgroundSize=back.style.backgroundSize
   const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)
-  const frame=wall.getBoundingClientRect()
+  const frame=back.getBoundingClientRect()
   const rootStyle=document.documentElement.style
-  rootStyle.setProperty('--home-fill',wall.style.backgroundImage)
-  rootStyle.setProperty('--home-position',wall.style.backgroundPosition)
-  rootStyle.setProperty('--home-size',wall.style.backgroundSize)
+  rootStyle.setProperty('--home-fill',back.style.backgroundImage)
+  rootStyle.setProperty('--home-position',back.style.backgroundPosition)
+  rootStyle.setProperty('--home-size',back.style.backgroundSize)
   if(frame.width&&frame.height){
     const {rgb}=photoSampler(frame,colors,ratio,crop)({left:frame.left,top:frame.top,width:frame.width,height:8})
     const edge='rgb('+rgb.join(', ')+')'

@@ -35,7 +35,8 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
   bottom:auto
 }
 #app.tablet.resizing>.tabs,#app.tablet.resizing>.home>.tabs{padding-bottom:var(--tablet-safe-bottom,0px)}
-#app>.home{overscroll-behavior:none;background:#777098 var(--home-fill,url(lake.png)) center/cover no-repeat}
+#app>.home{overscroll-behavior:none;background:transparent}
+#app>.home>.wall{visibility:hidden}
 #app>.home .wall::before{display:none}
 #app>.home>.mist{
   --edge:clamp(12px,2.5cqmin,24px);
@@ -48,7 +49,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
   background:var(--home-fill,url(lake.png)) var(--home-position,center)/var(--home-size,cover) no-repeat;
   filter:blur(3px)
 }
-#app>.home>.wall.lake+.mist::before{filter:blur(3px) hue-rotate(var(--rotate))}
+body:has(#backdrop.lake.homeWall) #app>.home>.mist::before{filter:blur(3px) hue-rotate(var(--rotate))}
 #app>.home .wall,.device .wall,#backdrop{background-repeat:no-repeat;image-rendering:auto;overflow:hidden}
 .wall:not(.lake){filter:none}
 .wall:not(.lake)::before{display:none}
@@ -56,6 +57,9 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
 body:has(#splash:not([hidden]),.drawer[open]) #app>.home>.mist{visibility:hidden}
 body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 #backdrop{position:fixed;inset:0;pointer-events:none;background-color:var(--soft)}
+#backdrop.wallHidden{opacity:0}
+#backdrop.homeWall{min-height:100dvh;background-color:transparent}
+#backdrop.homeWall::after{display:none}
 #backdrop::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 46%,transparent)}
 .nightMode #backdrop::after{background:color-mix(in srgb,#111015 58%,transparent)}
 #backdrop.lake,#movePhoto .wall.lake{filter:hue-rotate(var(--rotate))}

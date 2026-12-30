@@ -270,7 +270,7 @@ function home(exam=data.exam,device=null){
   const config=device===null?data:draft
   const controls=Object.entries(config.controls).some(([name,on])=>name!=='chat'&&on)
   return `<div class="home">
-    <div class="wall" style="background-image:url(&quot;${sourceFor(config,device===null?wallpaper:draft.wall)}&quot;)"></div><div class="mist" aria-hidden="true"></div>
+    <div class="wall"></div><div class="mist" aria-hidden="true"></div>
     ${button('exam',left===0?'D-Day':'D'+(left>0?'-':'+')+Math.abs(left),'countdown glass','수능일 설정 · '+fmt(exam,true))}
     ${navigation('home',device!==null)}
     <button class="sideLines" type="button" aria-expanded="false" aria-label="위로 밀어 제어판 열기" aria-controls="controlDeck" ${controls||config.admin?.todo||config.admin?.chat&&config.controls.chat!==false?'':'hidden'}>
