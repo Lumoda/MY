@@ -79,7 +79,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   --target:clamp(48px,min(5.2cqw,7.6cqh),62px);--space:clamp(18px,3.1cqmin,36px)}
 .wall{position:absolute;inset:0;z-index:-1;background:var(--soft) url(lake.png) center 48%/cover no-repeat;filter:hue-rotate(var(--rotate))}
 :is(.custom #app>.home,.previews.custom .home) .wall{background-image:var(--photo);filter:none}
-:is(.custom #app>.home,.previews.custom .home,#movePhoto) .mist{display:none}
+:is(.previews.custom .home,#movePhoto) .mist{display:none}
 .cropTools{justify-content:space-between;gap:4px;margin-bottom:10px}
 /* Fade only the outer edge of the backdrop. Controls stay outside this layer. */
 .mist{
@@ -314,7 +314,10 @@ progress::-webkit-progress-value{background:var(--accent)}
   border:none;border-radius:0;box-shadow:inset 0 1px 0 #21163322;
   -webkit-backdrop-filter:blur(24px) saturate(1.25);backdrop-filter:blur(24px) saturate(1.25)
 }
-#app>.tabs{position:fixed;background:#ffffffe0}
+#app>.tabs{
+  position:fixed;background:var(--surface);
+  -webkit-backdrop-filter:none;backdrop-filter:none
+}
 .home .rail.tabs.on-dark{box-shadow:inset 0 1px 0 #ffffff38}
 .device .home .rail.tabs{padding-inline:1%;box-shadow:inset 0 .15cqw #21163326;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 .rail.tabs .launch{

@@ -1,6 +1,7 @@
 'use strict'
 
-let marking=false,linking=false,yearMode=false,linkAnchor=null
+let marking=false,linking=false,yearMode=false
+const linkSelection=new Set()
 const viewPicker=active=>`<div class="segments viewPicker" aria-label="달력 보기">${['주','월','년'].map((name,n)=>
   `<button type="button" data-do="view:${n}" aria-pressed="${active===n}" class="${active===n?'chosen':''}">${name}</button>`).join('')}</div>`
 
@@ -91,8 +92,9 @@ function week(){
   const tool=(action,name,symbol,active)=>`<button type="button" class="pill planTool" aria-pressed="${active}" data-do="${action}">${icon(symbol,16)}${name}</button>`
   return frame('주간 일정',`<section class="glass panel weekPanel">
     <div class="spread line bar"><h2>${fmt(dates[0])} – ${fmt(dates[6])}</h2>${arrows('weekMove','주')}</div>
-    <div class="line spread tools"><small>${blocking==='rest'?'휴식할 칸을 선택하세요.':blocking?'제외할 칸을 선택하세요.':linking?'같은 날의 칸을 이어서 선택하세요.':'빈칸을 눌러 일정을 입력하세요.'}</small>
-      <div class="line">${tool('chain','연속','merge',linking)}${tool('rest','휴식','clock',blocking==='rest')}${tool('block','제외','lock',blocking===true)}</div></div>
+    <div class="line spread tools"><small>${blocking==='rest'?'휴식할 칸을 선택하세요.':blocking?'제외할 칸을 선택하세요.':linking?'같은 날의 시간을 선택하고 묶기를 누르세요.':'빈칸을 눌러 일정을 입력하세요.'}</small>
+      <div class="line">${tool('chain','연속','merge',linking)}${tool('rest','휴식','clock',blocking==='rest')}${tool('block','제외','lock',blocking===true)}
+      ${linking?`<button type="button" class="pill" data-do="groupSlots" ${linkSelection.size<2?'disabled':''}>묶기</button>`:''}</div></div>
     <div class="tableBox ${blocking==='rest'?'excluding restMode':blocking?'excluding':linking?'linking':''}"><table><thead><tr><th>시간</th>${dates.map((d,i)=>`<th class="${d===today?'current':''}">${days[i]} <span>${+d.slice(8)}</span></th>`).join('')}</tr></thead>
     <tbody>${slots.map(h=>`<tr><th>${timeLabel(h)}</th>${dates.map(d=>{
       const id=d+'-'+h, task=data.tasks[id],locked=data.locked[id],cls=cellStyle(id)
@@ -100,7 +102,7 @@ function week(){
       const span=task?.group?spanOf(data,id):null
       const center=span?span.hour+Math.floor((span.end-span.hour-1)/2):h
       const content=locked?icon(locked==='rest'?'clock':'lock',17):task&&h===center?`<span class="slotText${span&&(span.end-span.hour)%2===0?' betweenRows':''}">${escapeHTML(task.text)}</span>`:''
-      return `<td data-slot="${id}" class="${cls}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked==='rest'?'휴식':locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
+      return `<td data-slot="${id}" class="${cls}${linkSelection.has(id)?' anchor':''}"><button type="button" data-do="slot:${id}" ${inactive?'disabled':''} ${linking?`aria-pressed="${linkSelection.has(id)}"`:''} aria-label="${fmt(d)} ${timeLabel(h)} ${locked==='rest'?'휴식':locked?'제외됨':escapeHTML(task?.text||'일정 추가')}" class="${task?.done?'strike':''}">${content}</button></td>`
     }).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><th aria-label="공부 가능 시간"></th>${dates.map(d=>`<td>${free(data,d)}시간</td>`).join('')}</tr></tfoot></table></div>
     <footer class="weekTotal"><b>주 ${dates.reduce((n,d)=>n+free(data,d),0)}시간</b></footer>
@@ -112,8 +114,8 @@ function slot(id){
     if(data.tasks[id])return
     setExclusions([id],data.locked[id]===blocking);return
   }
-  if(linking){linkSlots(id,id);return}
-  slotEditor(spanOf(data,id).ids)
+  if(linking){selectLinkSlots([id]);return}
+  slotEditor(taskSlots(data,id))
 }
 function setExclusions(ids,erase){
   for(const id of ids){
@@ -136,13 +138,22 @@ function setExclusions(ids,erase){
   root.querySelectorAll('tfoot tr:last-child td').forEach((cell,i)=>cell.textContent=counts[i]+'시간')
   $('.weekTotal b').textContent='주 '+counts.reduce((total,n)=>total+n,0)+'시간'
 }
+function slotTimes(ids){
+  const ranges=[]
+  for(const id of ids){
+    const hour=+id.slice(11),last=ranges.at(-1)
+    if(last&&last.end===hour)last.end++
+    else ranges.push({start:hour,end:hour+1})
+  }
+  return ranges.map(({start,end})=>timeLabel(start)+' – '+timeLabel(end)).join(' · ')
+}
 function slotEditor(ids){
   if(ids.some(id=>data.locked[id]))return
-  const id=ids[0],h=+id.slice(11),task=ids.map(id=>data.tasks[id]).find(Boolean)
+  const id=ids[0],task=ids.map(id=>data.tasks[id]).find(Boolean)
   const linked=task?.group&&ids.every(k=>data.tasks[k]?.group===task.group)
   const editable=task&&(ids.length===1||linked)
-  modal(editable?'일정 편집':ids.length>1?'연속 일정':'새 일정',`<form id="slotForm" data-id="${id}" data-size="${ids.length}">
-    <label>${fmt(id.slice(0,10))} · ${timeLabel(h)} – ${timeLabel(h+ids.length)}
+  modal(editable?'일정 편집':ids.length>1?'연속 일정':'새 일정',`<form id="slotForm" data-slots="${ids.join(' ')}">
+    <label>${fmt(id.slice(0,10))} · ${slotTimes(ids)}
     <input autofocus required maxlength="100" placeholder="무엇을 공부할까요?" id="taskText" value="${escapeHTML(task?.text||'')}"></label>
     <div class="line">${editable?button('remove:'+id,'삭제'):''}${linked&&ids.length>1?button('unlink:'+id,'연속 해제','subtle'):''}
     <button class="primary grow">저장</button></div></form>`)
@@ -153,28 +164,29 @@ function saveSlots(ids,text){
   const group=ids.length>1?crypto.randomUUID():null
   for(const id of ids)data.tasks[id]={text,done,group}
 }
-function linkSlots(first,last){
-  const day=first.slice(0,10)
-  if(first===last){
-    if(!linkAnchor||!linkAnchor.startsWith(day)){
-      if(data.tasks[first]?.group){slotEditor(spanOf(data,first).ids);return}
-      linkAnchor=first
-      document.querySelectorAll('.anchor').forEach(el=>el.classList.remove('anchor'))
-      $('[data-slot="'+first+'"]')?.classList.add('anchor')
-      return
-    }
-    first=linkAnchor
+function selectLinkSlots(ids){
+  const day=ids[0].slice(0,10),first=linkSelection.values().next().value
+  if(first&&!first.startsWith(day))return toast('같은 날의 시간만 묶을 수 있어요.')
+  if(ids.some(id=>data.locked[id]))return toast('제외된 시간이에요.')
+  const members=[...new Set(ids.flatMap(id=>taskSlots(data,id)))]
+  const remove=members.every(id=>linkSelection.has(id))
+  for(const id of members){
+    if(remove)linkSelection.delete(id)
+    else linkSelection.add(id)
+    const cell=root.querySelector('[data-slot="'+id+'"]')
+    cell?.classList.toggle('anchor',!remove)
+    cell?.firstElementChild.setAttribute('aria-pressed',String(!remove))
   }
-  linkAnchor=null
-  document.querySelectorAll('.anchor').forEach(el=>el.classList.remove('anchor'))
-  const a=spanOf(data,first),b=spanOf(data,last)
-  const start=Math.min(a.hour,b.hour),end=Math.max(a.end,b.end)
-  const ids=Array.from({length:end-start},(_,i)=>day+'-'+(start+i))
+  root.querySelector('[data-do=groupSlots]').disabled=linkSelection.size<2
+}
+function linkSlots(slots){
+  const ids=[...new Set(slots.flatMap(id=>taskSlots(data,id)))].sort((a,b)=>+a.slice(11)-+b.slice(11))
+  if(ids.length<2)return
   if(ids.some(id=>data.locked[id]))return toast('제외한 시간을 건너뛸 수 없어요.')
   const titles=new Set(ids.map(id=>data.tasks[id]?.text).filter(Boolean))
   if(titles.size>1)return toast('같은 이름의 일정만 연결할 수 있어요.')
   if(titles.size && ids.every(id=>data.tasks[id])){
-    saveSlots(ids,[...titles][0]);save();render()
+    saveSlots(ids,[...titles][0]);save();linkSelection.clear();render()
   }else slotEditor(ids)
 }
 
@@ -239,7 +251,13 @@ function setupBrush(){
     box.querySelectorAll('.brush,.erasing').forEach(c=>c.classList.remove('brush','erasing'))
     if(e.type!=='pointerup'||!box.isConnected)return
     ignoreClick=true
-    if(linking){linkSlots(id,rows[row].cells[col+1].dataset.slot);return}
+    if(linking){
+      const first=+id.slice(11),last=+rows[row].cells[col+1].dataset.slot.slice(11)
+      const slots=hours.filter(h=>h>=Math.min(first,last)&&h<=Math.max(first,last)).map(h=>id.slice(0,11)+h)
+      if(slots.length===1||linkSelection.size)selectLinkSlots(slots)
+      else linkSlots(slots)
+      return
+    }
     setExclusions(seen,erase)
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture','blur'])window.addEventListener(event,finish)
@@ -266,11 +284,12 @@ function planAction(what,id){
       if(labels.length)data.special[day]=labels;else delete data.special[day]
       save();specialEditor(day);render();break
     }
-    case 'chain':linking=!linking;blocking=false;linkAnchor=null;render();break
-    case 'rest':case 'block':{const mode=what==='rest'?'rest':true;blocking=blocking===mode?false:mode} linking=false;linkAnchor=null;render();break
-    case 'editSlot':slotEditor(spanOf(data,id).ids);break
+    case 'chain':linking=!linking;blocking=false;linkSelection.clear();render();break
+    case 'groupSlots':linkSlots([...linkSelection]);break
+    case 'rest':case 'block':{const mode=what==='rest'?'rest':true;blocking=blocking===mode?false:mode} linking=false;linkSelection.clear();render();break
+    case 'editSlot':slotEditor(taskSlots(data,id));break
     case 'remove':case 'unlink':
-      for(const k of spanOf(data,id).ids){
+      for(const k of taskSlots(data,id)){
         if(what==='remove')delete data.tasks[k]
         else delete data.tasks[k].group
       }

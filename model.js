@@ -30,7 +30,7 @@ function initial() {
     todo:{items:[],layout:{x:.12,y:.28,width:270,height:244}},
     controls:{dark:true,music:true,study:true,date:true,device:true}}
 }
-// Hours stay individually addressable in the grid. Only explicitly linked neighbours share a task.
+// Use contiguous spans for drawing the grid, and group membership for editing and completion.
 function spanOf(data,id){
   const origin=id.slice(0,10),slot=h=>origin+'-'+h
   let hour=+id.slice(11),end=hour+1
@@ -39,17 +39,25 @@ function spanOf(data,id){
     while(hour>7 && data.tasks[slot(hour-1)]?.group===group)hour--
     while(end<(data.late===false?24:26) && data.tasks[slot(end)]?.group===group)end++
   }
-  return {origin,hour,end,ids:Array.from({length:end-hour},(_,i)=>slot(hour+i))}
+  return {hour,end}
+}
+function taskSlots(data,id,available=hours){
+  const group=data.tasks[id]?.group
+  if(!group)return [id]
+  const prefix=id.slice(0,11)
+  return available.map(h=>prefix+h).filter(slot=>data.tasks[slot]?.group===group)
 }
 function agenda(data, day, today = studyDay(new Date(),data.late)) {
+  const available=planHours(data)
   const rows = Object.entries(data.tasks)
-    .filter(([id,t])=>{
-      if(data.late===false&&+id.slice(11)>=24)return false
+    .flatMap(([id,t])=>{
+      if(data.late===false&&+id.slice(11)>=24)return []
       const origin=id.slice(0,10)
-      if(origin!==day&&!(origin<day&&day<=(t.done||today)))return false
-      return !t.group||data.tasks[origin+'-'+(+id.slice(11)-1)]?.group!==t.group
+      if(origin!==day&&!(origin<day&&day<=(t.done||today)))return []
+      const ids=taskSlots(data,id,available)
+      if(ids[0]!==id)return []
+      return [{...t,id,origin,ids,hour:+id.slice(11),end:+ids.at(-1).slice(11)+1}]
     })
-    .map(([id,t])=>({...t,id,...spanOf(data,id)}))
     .sort((a,b)=>a.origin.localeCompare(b.origin)||a.hour-b.hour)
   const count = rows.filter(t=>t.done && t.done<=day).length
   return {rows,count,perfect:rows.length>0 && count===rows.length}

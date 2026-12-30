@@ -119,8 +119,9 @@ function photoSampler(frame,colors,ratio,crop){
     }
     r=Math.round(r/144);g=Math.round(g/144);b=Math.round(b/144)
     const light=.213*r+.715*g+.072*b
-    const tint=stock?'hsl(var(--h) 67% '+Math.round(light/2.55)+'%)':'rgb('+[r,g,b].join(' ')+')'
-    return {light,tint,range:hi-lo}
+    const color='rgb('+[r,g,b].join(', ')+')'
+    const tint=stock?'hsl(var(--h) 67% '+Math.round(light/2.55)+'%)':color
+    return {light,tint,rgb:[r,g,b],range:hi-lo}
   }
 }
 function adaptGlass(box,colors,ratio,crop){
@@ -191,9 +192,9 @@ sheet.addEventListener('click',e=>{
 })
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 let opening=null,closing=null
-function dismissSheet(){
+function dismissSheet(explicit=false){
   if(closing||!sheet.open)return
-  if(sheet.querySelector('#noteForm'))return
+  if(!explicit&&sheet.querySelector('#noteForm'))return
   if(!sheet.classList.contains('drawer')){sheet.close();return}
   const {transform,opacity}=getComputedStyle(sheet)
   opening?.cancel()
@@ -238,7 +239,7 @@ function go(to,arg){
     month=(arg||today).slice(0,7)+'-01'
     timeDay=null
   }
-  if(to==='week'){selected=arg||today;blocking=linking=yearMode=false;linkAnchor=null}
+  if(to==='week'){selected=arg||today;blocking=linking=yearMode=false;linkSelection.clear()}
   if(to==='stats')report=arg||civil
   if(to==='subject')subjectId=arg
   page=to
@@ -274,6 +275,9 @@ function home(exam=data.exam,device=null){
 function examDialog(){
   modal('수능 D-Day',`<form id="examForm"><label>수능 시험일<input required type="date" id="target" min="2000-01-01" max="2099-12-31" value="${data.exam}"></label>
     <div class="line">${button('set:2027-11-18','2028학년도') }${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`)
+  const heading=sheet.querySelector('h2')
+  heading.tabIndex=-1
+  heading.focus({preventScroll:true})
 }
 function agendaDialog(){
   const {rows,count}=agenda(data,today)
@@ -281,7 +285,7 @@ function agendaDialog(){
   const y=sheet.open?sheet.scrollTop:0
   modal(menu.today,`<div class="line spread"><b>${fmt(today)}</b><span>${count} / ${rows.length} 완료 · ${percent}%</span></div>
     <progress max="100" value="${percent}"></progress>
-    ${rows.map(t=>button('check:'+t.id,`<span class="check">${t.done?icon('done',15):''}</span><span>${escapeHTML(t.text)}<small>${t.origin===today?'':fmt(t.origin)+' · 이월 · '}${timeLabel(t.hour)} – ${timeLabel(t.end)}</small></span>`,'task '+(t.done?'checked':''))).join('')||empty('today','예정된 일정이 없어요.')}
+    ${rows.map(t=>button('check:'+t.id,`<span class="check">${t.done?icon('done',15):''}</span><span>${escapeHTML(t.text)}<small>${t.origin===today?'':fmt(t.origin)+' · 이월 · '}${slotTimes(t.ids)}</small></span>`,'task '+(t.done?'checked':''))).join('')||empty('today','예정된 일정이 없어요.')}
     ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}`,true)
   sheet.scrollTop=y
 }
@@ -696,7 +700,7 @@ async function act(action){
   const cut=action.indexOf(':'),what=cut<0?action:action.slice(0,cut),id=cut<0?undefined:action.slice(cut+1)
   switch(what){
     case 'home':go('home');break
-    case 'close':if(sheet.querySelector('#noteForm'))toast('메모를 저장해 주세요.');else dismissSheet();break
+    case 'close':dismissSheet(true);break
     case 'replay':playIntro();break
     case 'adjustCurrent':cropDialog(chosenIndex(draft));break
     case 'adjust':cropDialog(id==='auto'?screenIndex():+id,id);break
@@ -720,7 +724,7 @@ async function act(action){
     case 'check':
       if(data.tasks[id]){
         const done=data.tasks[id].done?null:today
-        for(const k of spanOf(data,id).ids)data.tasks[k].done=done
+        for(const k of taskSlots(data,id))data.tasks[k].done=done
         save()
         if(page==='calendar'||page==='week')render()
         agendaDialog()
@@ -732,9 +736,9 @@ async function act(action){
     case 'backMonth':go('calendar',selected);break
     case 'weekMove':go('week',+id?shift(selected,7*Number(id)):today);break
     case 'slot':slot(id);break
-    case 'block':case 'chain':case 'editSlot':case 'remove':case 'unlink':case 'mark':case 'special':case 'unmark':
     case 'exportPlan':await exportPlan();break
     case 'importPlan':$('#planFile').click();break
+    case 'block':case 'chain':case 'groupSlots':case 'editSlot':case 'remove':case 'unlink':case 'mark':case 'special':case 'unmark':
     case 'rest':case 'view':case 'year':case 'pickMonth':case 'deleteRecord':planAction(what,id);break
     case 'toggleTimer':
       if(data.start){
@@ -918,9 +922,10 @@ sheet.addEventListener('submit',async e=>{
       if(f.id==='slotForm'){
         const text=$('#taskText').value.trim()
         if(!text)return $('#taskText').focus()
-        const ids=Array.from({length:+f.dataset.size},(_,i)=>id.slice(0,11)+(+id.slice(11)+i))
+        const ids=f.dataset.slots.split(' ')
         if(ids.some(k=>data.locked[k]))return toast('제외된 시간이에요.')
         saveSlots(ids,text)
+        linkSelection.clear()
       }
       if(f.id==='specialForm'){
         const text=$('#specialName').value.trim()

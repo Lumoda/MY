@@ -63,14 +63,18 @@ async function loadWallpaper(){
   positionHome()
 }
 function positionHome(){
+  const screen=screenIndex()
   root.classList.add('touch')
-  root.classList.toggle('phone',screenIndex()===1)
+  root.classList.toggle('phone',screen===1)
+  root.classList.toggle('tablet',screen>=2)
   const shared=page!=='home'&&data.allPages
   document.body.classList.toggle('wallEverywhere',shared)
   const back=$('#backdrop')
+  const themeColor=$('meta[name="theme-color"]')
   back.hidden=!shared
   if(shared)paintWallpaper(back,data,wallpaper)
   if(page!=='home'){
+    themeColor.content=getComputedStyle(document.body).backgroundColor
     const bar=$('#app>nav.tabs')
     if(!bar)root.insertAdjacentHTML('beforeend',navigation(page))
     positionGif()
@@ -80,8 +84,19 @@ function positionHome(){
   if(!wall)return
   const crop=cropFor(data,chosenIndex(data))
   paintWallpaper(wall,data,wallpaper,crop)
-  document.documentElement.style.setProperty('--home-fill', 'url("'+sourceFor(data,wallpaper)+'")')
-  adaptGlass(wall.parentElement,wallpaper?palette:stock(data).palette,wallpaper?data.ratio:stock(data).ratio,crop)
+  const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)
+  const frame=wall.getBoundingClientRect()
+  const rootStyle=document.documentElement.style
+  rootStyle.setProperty('--home-fill',wall.style.backgroundImage)
+  rootStyle.setProperty('--home-position',wall.style.backgroundPosition)
+  rootStyle.setProperty('--home-size',wall.style.backgroundSize)
+  if(frame.width&&frame.height){
+    const {rgb}=photoSampler(frame,colors,ratio,crop)({left:frame.left,top:frame.top,width:frame.width,height:8})
+    const edge='rgb('+rgb.join(', ')+')'
+    rootStyle.setProperty('--home-edge',edge)
+    if(themeColor.content!==edge)themeColor.content=edge
+  }
+  adaptGlass(wall.parentElement,colors,ratio,crop)
   positionGif()
   positionTodo(wall.parentElement)
 }
