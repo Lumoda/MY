@@ -25,7 +25,7 @@ const duration = ms => [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floo
 function initial() {
   return {exam:['2026-11-19','2027-11-18','2028-11-16'].find(d=>d>=key()) || '2028-11-16',
     tasks:{}, locked:{}, special:{}, start:null, sessions:[], subjects:[], theme:0, photo:false, intro:true,
-    bg:'lake',allPages:false,late:true,dark:false,deviceMode:'auto',
+    bg:'lake',homeModel:'aura',allPages:false,late:true,dark:false,deviceMode:'auto',
     admin:{gif:false,chat:false,night:false,todo:false,merry:false},gif:{x:50,y:50,width:160},
     todo:{items:[],layout:{x:.12,y:.28,width:270,height:244}},
     controls:{dark:true,music:true,study:true,date:true,device:true}}

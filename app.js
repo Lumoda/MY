@@ -255,24 +255,33 @@ function go(to,arg){
 function frame(title,body,action='',back='home',cls='',picker=''){
   return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div>${picker}<div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
 }
-function navigation(active, preview=false){
-  const items={home:'홈',...menu}
+function launchButton(id,name,preview,current=false){
+  const running=id==='timer'&&data.start
+  return `<button type="button" class="launch${running?' running':''}" ${preview?'':'data-do="'+id+'"'} aria-label="${name}" title="${name}" ${current?'aria-current="page"':''}>${icon(id==='home'?'homeFill':id,26)}</button>`
+}
+function navigation(active,preview=false,model=data.homeModel){
+  const items=model==='horizon'
+    ?{home:'홈',calendar:menu.calendar,timer:menu.timer,notes:'요약노트',settings:menu.settings}
+    :{home:'홈',...menu}
   const selected=({week:'calendar',subject:'notes'})[active]||active
-  return `<nav class="rail glass tabs" aria-label="메뉴">
-    ${Object.entries(items).map(([id,name])=>{
-      const current=id===selected
-      return `<button type="button" class="launch${id==='timer'&&data.start?' running':''}" ${preview?'':'data-do="'+id+'"'} aria-label="${name}" title="${name}" ${current?'aria-current="page"':''}>${icon(id==='home'?'homeFill':id,26)}</button>`
-    }).join('')}
+  return `<nav class="rail${model==='horizon'?'':' glass'} tabs" aria-label="메뉴">
+    ${Object.entries(items).map(([id,name])=>launchButton(id,name,preview,id===selected)).join('')}
   </nav>`
 }
-function home(exam=data.exam,device=null){
+function home(config=homeConfig(),preview=false,model=config.homeModel){
+  const {exam}=config
   const left=delta(exam,civil)
-  const config=device===null?data:draft
   const controls=Object.entries(config.controls).some(([name,on])=>name!=='chat'&&on)
-  return `<div class="home">
+  const horizon=model==='horizon'
+  const countdown=button('exam',left===0?'D-Day':'D'+(left>0?'-':'+')+Math.abs(left),
+    horizon?'countdown':'countdown glass','수능일 설정 · '+fmt(exam,true))
+  const top=horizon?`<div class="homeBar">
+    ${countdown}${launchButton('stats','스크린 타임',preview)}${launchButton('today',menu.today,preview)}
+  </div>`:countdown
+  return `<div class="home${horizon?' horizon':''}">
     <div class="wall"></div><div class="mist" aria-hidden="true"></div>
-    ${button('exam',left===0?'D-Day':'D'+(left>0?'-':'+')+Math.abs(left),'countdown glass','수능일 설정 · '+fmt(exam,true))}
-    ${navigation('home',device!==null)}
+    ${top}
+    ${navigation('home',preview,model)}
     <button class="sideLines" type="button" aria-expanded="false" aria-label="위로 밀어 제어판 열기" aria-controls="controlDeck" ${controls||config.admin?.todo||config.admin?.chat&&config.controls.chat!==false?'':'hidden'}>
       <i></i><i></i><i></i><i></i><i></i>
     </button>
@@ -582,7 +591,7 @@ function cropDialog(index,mode=draft.deviceMode){
   fingers.clear()
   drag=null
   modal('사진 위치 조정',`<div class="cropDevices">${button('adjust:auto','자동','subtle '+(mode==='auto'?'selected':''))}${screens.map((name,i)=>button('adjust:'+i,name,'subtle '+(mode===String(i)?'selected':''))).join('')}</div>
-    <div id="movePhoto" class="${deviceClass(index)}" tabindex="0" aria-label="드래그하거나 방향키로 사진 위치 조정"><div inert class="scene">${home(draft.exam,index)}</div></div>
+    <div id="movePhoto" class="${deviceClass(index)}" tabindex="0" aria-label="드래그하거나 방향키로 사진 위치 조정"><div inert class="scene">${home(draft,true)}</div></div>
     <div class="line zoom"><label for="zoom">배율</label><input id="zoom" type="range" min="1" max="500" value="${working[index].z}"><output></output></div>
     <div class="line cropTools">${button('fit','사진 전체','subtle')}${button('cover','화면 채우기','subtle')}${button('center','가운데로','subtle')}</div>
     <small>두 손가락이나 휠로 크기를 바꾸고 드래그해 보세요.</small>
@@ -692,14 +701,14 @@ function preview(){
     group.querySelector('.picker').classList.toggle('chosen',!choices.includes(selected))
     if($('#'+field).value!==selected)$('#'+field).value=selected
   })
-  $('.previews .device').innerHTML=home(draft.exam,chosenIndex(draft))
+  $('.previews .device').innerHTML=home(draft,true)
   updateCutoff()
   stylePreviews()
 }
 
 function render(){
   const top=$('.tableBox tbody')?.scrollTop
-  clearUrls();theme(data)
+  clearUrls();theme(homeConfig())
   root.innerHTML=({home,calendar,week,timer,stats,notes,subject,settings})[page]()
   positionHome()
   if(page==='settings')preview()
@@ -782,6 +791,12 @@ async function act(action){
     case 'color':draft.theme=+id;draft.customColor=null;preview();break
     case 'introColor':draft.launchColor=introHex[+id];preview();break
     case 'resetWall':chooseWallpaper(draft.admin?.night?'night':'lake');preview();break
+    case 'homeModels':showHomeModels();break
+    case 'pickHomeModel':
+      draft.homeModel=id
+      sheet.close()
+      preview()
+      break
     case 'storeTheme':askTheme();break
     case 'themes':await showThemes();break
     case 'loadTheme':await loadTheme(id);break

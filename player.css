@@ -9,20 +9,20 @@
   }
 }
 #app>.home .sideLines:not(:disabled):active{cursor:grabbing;scale:1}
-#app>.home:has(#controlDeck:not([hidden])):before{
+/* The detached iPad dock sits at z-index 3. Blur the entire scene above it. */
+#app>.home:has(#controlDeck:not([hidden])){z-index:4;pointer-events:none}
+#app>.home:has(#controlDeck:not([hidden]))>.tabs,#controlDeck.open{pointer-events:auto}
+#app>.home:has(#controlDeck:not([hidden]))::before{
   content:"";position:absolute;inset:0;background:linear-gradient(#19182088,#100e19c2);
   -webkit-backdrop-filter:blur(19px) saturate(.8);backdrop-filter:blur(19px) saturate(.8);
-  opacity:var(--quick,0);pointer-events:none;z-index:1
+  opacity:var(--quick,0);pointer-events:none;z-index:4
 }
-#app>.home:has(#controlDeck:not([hidden]))>.gifLayer:not(.placing){
-  filter:blur(calc(var(--quick,0)*12px)) brightness(calc(1 - var(--quick,0)*.35))
-}
-#app>.home .sideLines{z-index:3}
+#app>.home .sideLines{z-index:6}
 #controlDeck{
   --room:calc(100dvh - var(--bar-height) - var(--safe-bottom) - env(safe-area-inset-top) - 32px);
   --music:min(80.4vw,292px,calc(var(--room)*.54));
   --gap:16px;
-  position:absolute;z-index:2;left:50%;top:calc((100% - var(--bar-height) - var(--safe-bottom) + env(safe-area-inset-top)) / 2);
+  position:absolute;z-index:5;left:50%;top:calc((100% - var(--bar-height) - var(--safe-bottom) + env(safe-area-inset-top)) / 2);
   max-width:calc(100% - 98px);max-height:var(--room);width:max-content;
   translate:-50% -50%;display:flex;align-items:stretch;gap:var(--gap);
   opacity:var(--quick,0);transform:translateY(calc((1 - var(--quick,0))*40px)) scale(calc(.92 + var(--quick,0)*.08));

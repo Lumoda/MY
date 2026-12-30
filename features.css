@@ -18,25 +18,24 @@ html:has(#splash:not([hidden])){
   background-repeat:no-repeat
 }
 body:has(#splash:not([hidden])){background:transparent}
-/* Only an installed Apple web app needs an opaque, hit-testable top edge.
-   The existing header padding already clears it. Reserve it once in the photo frame. */
-:root{--edge-top:0px}
-#iosEdge{display:none}
+/* The status colour is also read for theme-color outside installed mode. */
+:root{--edge-top:0px;--home-top:env(safe-area-inset-top,0px)}
+#iosEdge{display:none;background-color:inherit}
 :root.iosStandalone{--edge-top:max(12px,env(safe-area-inset-top,0px))}
 .iosStandalone #iosEdge{
-  display:block;position:fixed;inset:0 0 auto;height:var(--edge-top);z-index:21;
-  background-color:inherit
+  display:block;position:fixed;inset:0 0 auto;height:var(--edge-top);z-index:4
 }
-.iosStandalone body:has(#app>.home) #iosEdge{background-color:var(--home-edge,#c2b7e9)}
-.iosStandalone .wallEverywhere #iosEdge{
+body:has(#app>.home) #iosEdge{background-color:var(--home-edge,#c2b7e9);height:var(--home-top);z-index:1}
+.wallEverywhere #iosEdge{
   --edge-tint:color-mix(in srgb,var(--surface) 46%,transparent);
   background-color:color-mix(in srgb,var(--surface) 46%,var(--home-edge,#c2b7e9))
 }
-.iosStandalone.nightMode .wallEverywhere #iosEdge{
+.nightMode .wallEverywhere #iosEdge{
   --edge-tint:color-mix(in srgb,#111015 58%,transparent);
   background-color:color-mix(in srgb,#111015 58%,var(--home-edge,#c2b7e9))
 }
-.iosStandalone body:has(#splash:not([hidden])) #iosEdge{
+body:has(#splash:not([hidden])) #iosEdge{
+  height:var(--edge-top);z-index:21;
   --edge-photo:var(--intro-edge-photo,none);
   --edge-tint:color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent);
   background-color:color-mix(in srgb,var(--launch,#e3d9ff) 47%,var(--intro-edge,#c2b7e9))
@@ -48,10 +47,6 @@ body:has(#splash:not([hidden])){background:transparent}
   --fade:linear-gradient(#000 35%,transparent calc(100% - 3px));
   -webkit-mask-image:var(--fade);mask-image:var(--fade)
 }
-.iosStandalone body:has(#app>.home):has(#splash[hidden]) #iosEdge::after{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  background:var(--home-fill) var(--home-position)/var(--home-size) no-repeat
-}
 .iosStandalone body:has(#backdrop.lake) #iosEdge::after{filter:hue-rotate(var(--rotate))}
 #scrollEdge{display:none}
 body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scrollEdge{
@@ -60,7 +55,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
   -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   -webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)
 }
-#app:has(>.home){position:fixed;inset:0;width:auto;height:auto}
+#app:has(>.home){position:fixed;inset:0;width:auto;height:auto;z-index:2}
 #app.tablet:has(>.home){container-type:normal;overflow:visible}
 #app.tablet>.home{container-type:size}
 #app.tablet.resizing{--tablet-bottom:min(100dvh,var(--tablet-rotation-limit,100dvh))}
@@ -71,7 +66,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
 }
 #app.tablet.resizing>.tabs,#app.tablet.resizing>.home>.tabs{padding-bottom:var(--tablet-safe-bottom,0px)}
 #app>.home{overscroll-behavior:none;background:transparent}
-#app>.home .countdown{top:calc(var(--space) + max(var(--edge-top),env(safe-area-inset-top,0px)))}
+#app>.home>.countdown{top:calc(var(--space) + var(--home-top))}
 #app>.home>.wall{visibility:hidden}
 #app>.home .wall::before{display:none}
 #app>.home>.mist{
@@ -80,6 +75,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
   -webkit-backdrop-filter:none;backdrop-filter:none;
   background:transparent
 }
+.iosStandalone #app>.home:not(.horizon)>.mist{clip-path:inset(var(--home-top) 0 0)}
 #app>.home>.mist::before{
   content:"";position:absolute;inset:0;
   background:var(--home-fill,url(lake.png)) var(--home-position,center)/var(--home-size,cover) no-repeat;
@@ -132,7 +128,7 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 #examForm input[type=date]::-webkit-date-and-time-value{margin:0;text-align:center}
 #sheet:has(#examForm):focus{outline:none}
 #sheet.drawer:focus{outline:none}
-.nightMode body:has(.drawer[open]) #app>:is(.page,.home)::after{background:rgba(0,0,0,.35);transition:none}
+.nightMode body:has(.drawer[open])::after{background:rgba(0,0,0,.35)}
 .nightMode body:has(#app>.home){background:none}
 .nightMode :is(.panel.glass,.folder.glass,.entry.glass,dialog,dialog.drawer,.ring,.segments button.chosen){background:var(--surface);border-color:var(--border);box-shadow:0 1px 7px #07050926}
 .nightMode #app>.tabs{color:var(--ink);box-shadow:inset 0 1px 0 #ffffff1a}
@@ -142,12 +138,45 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
   position:absolute;top:auto;bottom:0;
   color:var(--ink-base);
   -webkit-backdrop-filter:none;backdrop-filter:none;
-  background:color-mix(in srgb,color-mix(in srgb,var(--base,white) 90%,var(--local,var(--soft))) 74%,transparent)
+  background:color-mix(in srgb,color-mix(in srgb,var(--base,white) 84%,var(--home-edge,var(--soft))) 74%,transparent)
 }
 #app.tablet:has(>.home)>.tabs.on-dark,.device:is(.d2,.d3) .home .rail.tabs.on-dark{--base:#141318;--ink-base:white}
 #app.tablet>.tabs::before{
   content:"";position:absolute;inset:100% 0 auto;height:env(safe-area-inset-bottom,0px);
   background:inherit;pointer-events:none
+}
+/* LUNE uses the same photo frame in the editor and the live screen. */
+#backdrop.horizonWall,#app>.home.horizon>.mist,#app>.home.horizon>.wall,.device .home.horizon>.wall{
+  top:calc(var(--home-top) + var(--bar-height));
+  bottom:calc(var(--safe-bottom) + var(--bar-height))
+}
+.homeBar{
+  position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:center;
+  padding:var(--home-top) max(1.2%,env(safe-area-inset-right)) 0 max(1.2%,env(safe-area-inset-left))
+}
+.homeBar .countdown{
+  position:static;margin-right:auto;height:var(--bar-height);min-height:0;
+  padding-inline:calc(var(--bar-height)*.32);font-weight:650;letter-spacing:-.025em
+}
+.homeBar .launch{
+  width:calc(var(--bar-height)*1.18);height:var(--bar-height);margin:0;opacity:.88;border-radius:0
+}
+.homeBar .launch:last-child::before{content:none}
+.homeBar .launch svg{width:var(--symbol);height:var(--symbol);stroke-width:1.95}
+.homeBar button:is(:hover,:active){opacity:1;background:transparent;box-shadow:none}
+.homeBar button:active{opacity:.58}
+.homeBar button:focus-visible{outline-offset:-4px}
+.device .homeBar{padding-inline:1%}
+/* The tablet dock lives outside .home so it stays anchored during rotation. */
+.homeBar,#app.tablet:has(>.horizon)>.tabs,#app>.horizon>.rail.tabs,.device:is(.d0,.d1,.d2,.d3) .horizon .rail.tabs{
+  background:var(--home-edge,var(--soft));color:var(--home-ink,var(--ink));
+  box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+:is(#app:has(>.horizon),.device .horizon) .rail.tabs .launch[aria-current]::after{
+  background:currentColor
+}
+:is(#app:has(>.horizon),.device .horizon) .rail.tabs .running:not([aria-current])::after{
+  border-color:currentColor
 }
 .nightMode :is(input:not([type=checkbox],[type=range],[type=color]),textarea,.segments){background:var(--button)}
 .nightMode .switch input:not(:checked){background:#504d58}
@@ -163,12 +192,33 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 .nightMode .paletteGroup:first-child .swatch{color:white}
 
 /* A single preview always uses the viewport's actual crop and aspect ratio. */
-.device .home{background-color:var(--preview-edge,var(--soft))}
+.device .home{background-color:var(--home-edge,var(--soft))}
+.iosStandalone .device .home:not(.horizon)::before{
+  content:"";position:absolute;inset:0 0 auto;height:var(--home-top);background:var(--home-edge)
+}
 .device .home>.wall::before{display:none}
 .device .home>.mist{display:none}
 .previews>.currentDevice:only-child{flex:none;width:min(100%,calc(31dvh * var(--shape)),510px)}
 .previews .coverBtn{display:block;position:absolute;inset:0;width:100%;border-radius:10px}
 .prefs .cropAction,.prefs .custom.previews~.cropAction{display:flex;justify-content:center;margin:6px 0 0}
+.wallActions{flex-wrap:wrap}
+#homeModels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.modelChoice{position:relative;min-width:0;display:grid;justify-items:center;padding:12px 10px 44px;border-radius:20px;background:var(--button)}
+.modelChoice .device{aspect-ratio:var(--shape);width:min(100%,calc(38dvh * var(--shape)));border:0;border-radius:8px}
+.modelChoice>button{
+  position:absolute;inset:0;align-items:flex-end;padding-bottom:12px;border-radius:inherit;
+  font-size:13px;font-weight:700;letter-spacing:.06em;line-height:18px;gap:8px
+}
+.modelChoice>button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.modelChoice>button:active{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.modelChoice>button span{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
+.modelChoice>button[aria-pressed=false] span{color:transparent;background:none;box-shadow:inset 0 0 0 1px var(--border)}
+@media(max-width:480px){
+  .wallActions .upload{flex-basis:100%;max-width:calc(100% - 24px)}
+  .wallActions .pill{padding-inline:14px}
+  #sheet:has(#homeModels){padding:20px 14px}
+  #homeModels{gap:10px}
+}
 .prefs .switch{margin:20px 0}
 .calendarTransfer{display:grid;gap:16px;padding-block:22px 24px}
 .calendarTransfer .line{gap:12px;flex-wrap:wrap}
@@ -254,6 +304,10 @@ details[open]>summary .disclosureArrow{transform:rotate(90deg)}
 .merrySettings li span{overflow-wrap:anywhere}
 #gifEditor select{display:block;width:100%;margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--button);color:var(--ink);font:inherit}
 .gifLayer{position:fixed;inset:0;overflow:hidden;z-index:1;pointer-events:none}
+.horizon .gifLayer{
+  top:calc(var(--home-top) + var(--bar-height));bottom:calc(var(--safe-bottom) + var(--bar-height))
+}
+.horizon .gifPlacementBar{bottom:12px}
 body:has(.gifLayer.placing){overflow:hidden}
 .gifLayer.placing{z-index:7}
 .pageGif{position:absolute;height:auto;max-width:none;transform:translate(-50%,-50%);pointer-events:none}
@@ -265,18 +319,20 @@ body:has(.gifLayer.placing){overflow:hidden}
 }
 .gifMoving:active,#gifDrag:active{cursor:grabbing}
 .gifPlacementBar{
-  position:absolute;z-index:6;left:50%;bottom:calc(var(--safe-bottom) + 8px);translate:-50% 0;
+  position:absolute;z-index:6;left:50%;bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px);translate:-50% 0;
   display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;
   width:max-content;max-width:calc(100% - 24px);padding:8px;border-radius:24px;
   background:var(--glass-surface);box-shadow:var(--shadow);pointer-events:none
 }
 .gifPlacementBar p{margin:0 4px;font-size:14px;color:var(--ink)}
+@media(max-width:420px){.gifPlacementBar p{flex-basis:100%;text-align:center}}
 .gifPlacementBar button{pointer-events:auto}
 .todoArea{
   position:absolute;z-index:2;pointer-events:none;
   inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
     calc(var(--bar-height) + var(--safe-bottom) + 12px) max(12px,env(safe-area-inset-left))
 }
+.home.horizon .todoArea{top:calc(var(--home-top) + var(--bar-height) + 12px)}
 .home:has(#controlDeck:not([hidden])) .todoArea{z-index:0}
 .home:has(#controlDeck.open) #homeTodo{pointer-events:none}
 #homeTodo{

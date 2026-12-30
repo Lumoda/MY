@@ -54,6 +54,73 @@ function topColor(frame,colors,ratio,crop){
   return colors===lakePalette && CSS.supports('color','hsl(from red h s l)')?
     'hsl(from '+color+' calc(h + var(--h) - 260) s l)':color
 }
+// Only the home bars use this palette. Work on the existing thumbnail, clipped
+// to the visible photo so that hidden margins and letterboxing cannot win.
+function wallpaperAccent(frame,colors,ratio,crop){
+  const photo=photoRect(frame,ratio,crop)
+  const {w,h,step,rgb}=colors
+  const left=Math.max(0,-photo.x*w/photo.width),top=Math.max(0,-photo.y*h/photo.height)
+  const right=Math.min(w,(frame.width-photo.x)*w/photo.width)
+  const bottom=Math.min(h,(frame.height-photo.y)*h/photo.height)
+  if(right<=left||bottom<=top)return null
+  const groups=[]
+  // Bound the work during a continuous pan or pinch. Muted pixels still count,
+  // so monochrome wallpapers have their own natural fallback.
+  const size=28
+  for(let j=0;j<size;j++){
+    const y=Math.floor(top+(j+.5)*(bottom-top)/size)
+    for(let i=0;i<size;i++){
+      const x=Math.floor(left+(i+.5)*(right-left)/size)
+      const k=(y*w+x)*step,r=rgb[k],g=rgb[k+1],b=rgb[k+2]
+      const chroma=Math.max(r,g,b)-Math.min(r,g,b)
+      const level=.213*r+.715*g+.072*b
+      const weight=(.06+Math.min(1,chroma/84))*Math.max(.12,Math.min(1,level/48,(255-level)/48))
+      let group,nearest=48*48
+      for(const candidate of groups){
+        const distance=(candidate.r-r)**2+(candidate.g-g)**2+(candidate.b-b)**2
+        if(distance<nearest){nearest=distance;group=candidate}
+      }
+      if(!group){
+        group={r,g,b,score:0}
+        groups.push(group)
+      }
+      group.score+=weight
+      const share=weight/group.score
+      group.r+=(r-group.r)*share
+      group.g+=(g-group.g)*share
+      group.b+=(b-group.b)*share
+    }
+  }
+  const {r,g,b}=groups.reduce((best,next)=>next.score>best.score?next:best)
+  if(colors!==lakePalette)return [r,g,b]
+  // Match the hue-rotate filter applied to the bundled lake before testing contrast.
+  const angle=(parseFloat(document.documentElement.style.getPropertyValue('--rotate'))||0)*Math.PI/180
+  const c=Math.cos(angle),s=Math.sin(angle),l=.213*r+.715*g+.072*b
+  return [l+c*(r-l)+s*(b-l),l+c*(g-l)+s*(.143*r+.14*g-.283*b),l+c*(b-l)+s*(l-r)]
+}
+function barLuminance([r,g,b]){
+  const linear=value=>value<=10.31475?value/3294.6:((value/255+.055)/1.055)**2.4
+  return .2126*linear(r)+.7152*linear(g)+.0722*linear(b)
+}
+function homeColors(style,frame,colors,ratio,crop){
+  const accent=wallpaperAccent(frame,colors,ratio,crop)
+  if(!accent){
+    style.setProperty('--home-edge','var(--soft)')
+    style.setProperty('--home-ink','var(--ink)')
+    return
+  }
+  // Soften neon and extreme values, then leave headroom for the translucent icons.
+  const mid=(Math.max(...accent)+Math.min(...accent))/2
+  const tone=Math.min(226,Math.max(34,mid))
+  const saturation=Math.min(1,124/(Math.max(...accent)-Math.min(...accent)||1))
+  let rgb=accent.map(channel=>Math.round(tone+(channel-mid)*saturation))
+  const dark=barLuminance(rgb)<.19
+  while(dark?barLuminance(rgb)>.10:barLuminance(rgb)<.34){
+    rgb=rgb.map(channel=>Math.round(.94*channel+(dark?0:255*.06)))
+  }
+  style.setProperty('--home-edge','rgb('+rgb.join(', ')+')')
+  style.setProperty('--home-ink',dark?'white':'#101016')
+}
 // Continue the first few image rows up into the reserved space, without taking
 // pixels away from the crop. The topmost edge stays a uniform, opaque colour.
 function extendPhoto(target,name,layer,rect){
@@ -63,8 +130,7 @@ function extendPhoto(target,name,layer,rect){
 }
 function syncStatusColor(){
   const meta=$('meta[name="theme-color"]')
-  const edge=iosStandalone?$('#iosEdge'):(page==='home'||!splash.hidden?document.documentElement:document.body)
-  const color=getComputedStyle(edge).backgroundColor
+  const color=getComputedStyle($('#iosEdge')).backgroundColor
   if(meta.content!==color)meta.content=color
 }
 async function loadWallpaper(){
@@ -87,6 +153,10 @@ async function loadWallpaper(){
   positionHome()
   if(previous)URL.revokeObjectURL(previous)
 }
+// GIF placement should show the layout currently selected in Settings before saving.
+function homeConfig(){
+  return gifPlacement&&page==='home'?draft:data
+}
 function positionHome(){
   const screen=screenIndex()
   root.classList.add('touch')
@@ -97,19 +167,23 @@ function positionHome(){
     root.style.setProperty('--tablet-safe-bottom',getComputedStyle(viewport).getPropertyValue('--safe-bottom'))
   }
   const isHome=page==='home'
+  const config=homeConfig()
+  const source=config===data?wallpaper:config.wall
   const shared=!isHome&&data.allPages
   document.body.classList.toggle('wallEverywhere',shared)
   const back=$('#backdrop')
-  const crop=cropFor(data,chosenIndex(data))
+  const crop=cropFor(config)
   back.classList.toggle('wallHidden',!isHome&&!shared)
   back.classList.toggle('homeWall',isHome)
-  const rect=paintWallpaper(back,data,wallpaper,crop)
-  const {palette:colors,ratio}=wallpaper?{palette,ratio:data.ratio}:stock(data)
+  back.classList.toggle('horizonWall',isHome&&config.homeModel==='horizon')
+  const rect=paintWallpaper(back,config,source,crop)
+  const {palette:colors,ratio}=source?{palette:config.palette||palette,ratio:config.ratio}:stock(config)
   const frame=back.getBoundingClientRect()
   const rootStyle=document.documentElement.style
-  if((isHome||shared)&&frame.width&&frame.height){
+  if(isHome&&frame.width&&frame.height)homeColors(rootStyle,frame,colors,ratio,crop)
+  if(shared&&frame.width&&frame.height){
     rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
-    if(shared)extendPhoto(rootStyle,'--edge-photo',back,rect)
+    extendPhoto(rootStyle,'--edge-photo',back,rect)
   }
   syncStatusColor()
   if(!isHome){
@@ -123,6 +197,7 @@ function positionHome(){
   const tabs=wall.parentElement.querySelector('.tabs')
   if(screen>=2&&tabs)root.append(tabs)
   if(screen<2&&root.querySelector(':scope > .tabs'))wall.parentElement.append(root.querySelector(':scope > .tabs'))
+  if(gifPlacement)root.querySelector('.tabs').inert=true
   // The viewport layer stays mounted between pages. The home node only measures the scene.
   for(const prop of ['backgroundImage','backgroundPosition','backgroundSize'])wall.style[prop]=back.style[prop]
   rootStyle.setProperty('--home-fill',back.style.backgroundImage)
@@ -258,6 +333,7 @@ function refreshLayout(){
   positionHome()
   if(!splash.hidden)syncIntroWall()
   if(page==='settings')stylePreviews()
+  if(sheet.open&&$('#homeModels'))paintModelChoices()
   if(sheet.open&&draft&&$('#movePhoto')){
     if(cropMode==='auto'&&deviceIndex!==screenIndex())cropDialog(screenIndex(),'auto')
     else drawCrop()
@@ -307,7 +383,7 @@ function settings(){
   return frame('설정',`<section class="glass panel prefs">
     <h2>홈 화면 미리보기</h2>
     <div class="previews"><div class="currentDevice"><div class="device" inert></div><small></small>${button('adjustCurrent','','coverBtn','사진 위치 조정 열기')}</div></div>
-    <div class="line center"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}</div>
+    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','홈 모델')}</div>
     <div class="cropAction">${button('adjustCurrent','사진 위치 조정','subtle')}</div>
     ${toggleRow('allPages','모든 화면에 배경 적용',data.allPages)}
     <hr><div class="palettes">${colorPicker('color','테마 색상',themeHex,data.customColor)}${colorPicker('introColor','시작 화면 배경',introHex,data.launchColor)}</div>
@@ -335,6 +411,26 @@ function settings(){
     </details>
     </section>`,button('apply','저장','primary'))
 }
+// Preserve the key used in saved settings and themes when renaming a model.
+const homeModels={aura:'AURA',horizon:'LUNE'}
+function showHomeModels(){
+  const options=Object.entries(homeModels).map(([id,name])=>`
+    <div class="modelChoice">
+      <div class="device" inert>${home(draft,true,id)}</div>
+      <button type="button" data-do="pickHomeModel:${id}" aria-pressed="${draft.homeModel===id}">
+        ${name}<span>${icon('done',14)}</span>
+      </button>
+    </div>`).join('')
+  modal('홈 화면 모델',`<div id="homeModels">${options}</div>`,false,true)
+  paintModelChoices()
+}
+function paintModelChoices(){
+  const crop=draft.crops[chosenIndex(draft)]
+  for(const box of sheet.querySelectorAll('#homeModels .device')){
+    box.className=deviceClass(screenIndex())
+    paintPreview(box,crop)
+  }
+}
 function fitPreview(box,editIndex=null){
   const home=box.querySelector('.home')
   if(!home)return
@@ -342,19 +438,20 @@ function fitPreview(box,editIndex=null){
   // selected crop as it will be drawn on this screen, even with a manual preset.
   const current=screenIndex(),index=editIndex??current,simulate=index!==current
   const frame=$('#backdrop').getBoundingClientRect()
-  const top=simulate?0:frame.top
+  const top=simulate?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--home-top'))||0
   // A desktop scrollbar on Settings disappears when returning to Home.
   const width=simulate?[1440,390,1194,834][index]:current===0?innerWidth:frame.width
-  const height=simulate?[900,845,834,1194][index]:frame.height+top
+  const height=simulate?[900,845,834,1194][index]:frame.bottom
   const bottom=simulate?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom'))||0
   const px=n=>n/width*100+'cqw'
   const min=Math.min(width,height),phone=index===1
   const tablet=index===2&&matchMedia('(min-width:768px) and (min-height:520px) and (any-pointer:coarse)').matches
   const holder=editIndex===null?box.parentElement:box
   holder.style.setProperty('--shape',width/height)
-  home.style.setProperty('--edge-top',px(top))
+  home.style.setProperty('--home-top',px(top))
   home.style.setProperty('--safe-bottom',px(bottom))
-  home.style.setProperty('--bar-height',px(phone?(height<=480&&width>height?44:54):56))
+  const barHeight=phone?(height<=480&&width>height?44:54):56
+  home.style.setProperty('--bar-height',px(barHeight))
   home.style.setProperty('--symbol',px(phone?(height<=480&&width>height?21:Math.min(24,Math.max(21,width*.059))):24))
   home.style.setProperty('--handle',px(44))
   const handle=home.querySelector('.sideLines')
@@ -362,7 +459,9 @@ function fitPreview(box,editIndex=null){
   else handle.removeAttribute('style')
   const badge=home.querySelector('.countdown')
   const edge=Math.min(36,Math.max(18,min*.031))
-  Object.assign(badge.style,{left:px(edge),top:px(edge+top),fontSize:px(Math.min(24,Math.max(18,min*.026))),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
+  badge.style.fontSize=px(Math.min(24,Math.max(18,min*.026)))
+  if(home.classList.contains('horizon'))return {width,height:height-top-bottom-2*barHeight}
+  Object.assign(badge.style,{left:px(edge),top:px(edge+top),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
   return {width,height}
 }
 function paintPreview(box,crop,editIndex){
@@ -371,16 +470,17 @@ function paintPreview(box,crop,editIndex){
   if(!wall)return
   const rect=paintWallpaper(wall,draft,draft.wall,crop,frame)
   const home=wall.parentElement
-  if(iosStandalone)home.style.setProperty('--preview-edge',topColor(wall.getBoundingClientRect(),draft.palette,draft.ratio,crop))
+  homeColors(home.style,{...frame,left:0,top:0},draft.palette,draft.ratio,crop)
   adaptGlass(home,draft.palette,draft.ratio,crop)
   return rect
 }
 function stylePreviews(){
   const i=chosenIndex(draft),box=$('.previews .device')
   box.className=deviceClass(screenIndex())
-  box.nextElementSibling.textContent=i===screenIndex()?deviceName():deviceName()+' · '+screens[i]+' 구도'
+  const description=i===screenIndex()?deviceName():deviceName()+' · '+screens[i]+' 구도'
+  box.nextElementSibling.textContent=description+' · '+homeModels[draft.homeModel]
   paintPreview(box,draft.crops[i])
-  if(iosStandalone)syncStatusColor()
+  syncStatusColor()
 }
 function updateCutoff(){
   $('#cutoff').textContent=$('#late').checked?'07:00 – 02:00':'07:00 – 00:00'
@@ -393,12 +493,12 @@ document.addEventListener('change',e=>{
   if(id==='late')updateCutoff()
 })
 function appearance(config){
-  const {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode}=config
-  return {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode}
+  const {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode,homeModel}=config
+  return {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode,homeModel}
 }
 function chooseWallpaper(bg){
   if(draft.file)URL.revokeObjectURL(draft.wall)
-  Object.assign(draft,{bg,wall:'',file:null,photo:false,crops:null},stock({bg}))
+  Object.assign(draft,{bg,wall:'',file:null,photo:false,crops:null},stock({bg,admin:draft.admin}))
   draft.crops=screens.map((_,i)=>cropFor(draft,i))
 }
 function askTheme(){
@@ -609,7 +709,7 @@ async function loadTheme(id){
   if(!saved||!draft)return
   if(draft.file)URL.revokeObjectURL(draft.wall)
   const file=saved.file
-  Object.assign(draft,saved.settings,{photo:!!file,file,wall:file?URL.createObjectURL(file):''})
+  Object.assign(draft,{homeModel:'aura'},saved.settings,{photo:!!file,file,wall:file?URL.createObjectURL(file):''})
   if(file){
     const img=new Image()
     img.src=draft.wall

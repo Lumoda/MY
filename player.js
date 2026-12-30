@@ -36,7 +36,7 @@
         <button data-key="forward" aria-label="10초 앞으로">${skip(false)}</button>
       </div>
       <div class="volume"><button data-key="mute" aria-label="음소거">${speaker(false)}</button><input type="range" min="0" max="100" value="100" aria-label="음량"><button data-key="louder" aria-label="음량 높이기">${speaker(true)}</button></div>
-      <button data-key="route">${speaker(true)}<span>기본 출력</span></button>
+      <button data-key="route" data-output="speaker">${speaker(true)}<span>기본 출력</span></button>
     </div>
     <div class="sources">
       <button data-key="pick">${icon('add',17)}오디오 열기</button>
