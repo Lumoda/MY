@@ -109,7 +109,7 @@ function positionHome(){
   const rootStyle=document.documentElement.style
   if((isHome||shared)&&frame.width&&frame.height){
     rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
-    extendPhoto(rootStyle,'--edge-photo',back,rect)
+    if(shared)extendPhoto(rootStyle,'--edge-photo',back,rect)
   }
   syncStatusColor()
   if(!isHome){
@@ -353,7 +353,6 @@ function fitPreview(box,editIndex=null){
   const holder=editIndex===null?box.parentElement:box
   holder.style.setProperty('--shape',width/height)
   home.style.setProperty('--edge-top',px(top))
-  home.style.setProperty('--edge-solid',px(3))
   home.style.setProperty('--safe-bottom',px(bottom))
   home.style.setProperty('--bar-height',px(phone?(height<=480&&width>height?44:54):56))
   home.style.setProperty('--symbol',px(phone?(height<=480&&width>height?21:Math.min(24,Math.max(21,width*.059))):24))
@@ -364,7 +363,7 @@ function fitPreview(box,editIndex=null){
   const badge=home.querySelector('.countdown')
   const edge=Math.min(36,Math.max(18,min*.031))
   Object.assign(badge.style,{left:px(edge),top:px(edge+top),fontSize:px(Math.min(24,Math.max(18,min*.026))),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
-  return {width,height:height-top}
+  return {width,height}
 }
 function paintPreview(box,crop,editIndex){
   const frame=fitPreview(box,editIndex)
@@ -373,7 +372,6 @@ function paintPreview(box,crop,editIndex){
   const rect=paintWallpaper(wall,draft,draft.wall,crop,frame)
   const home=wall.parentElement
   if(iosStandalone)home.style.setProperty('--preview-edge',topColor(wall.getBoundingClientRect(),draft.palette,draft.ratio,crop))
-  extendPhoto(home.style,'--edge-photo',wall,rect)
   adaptGlass(home,draft.palette,draft.ratio,crop)
   return rect
 }

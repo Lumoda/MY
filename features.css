@@ -41,16 +41,18 @@ body:has(#splash:not([hidden])){background:transparent}
   --edge-tint:color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent);
   background-color:color-mix(in srgb,var(--launch,#e3d9ff) 47%,var(--intro-edge,#c2b7e9))
 }
-.iosStandalone body:is(.wallEverywhere,:has(#app>.home,#splash:not([hidden]))) #iosEdge::after,
-.iosStandalone .device .home::before{
+.iosStandalone body:is(.wallEverywhere,:has(#splash:not([hidden]))) #iosEdge::after{
   content:"";position:absolute;inset:0 0 auto;height:var(--edge-top);pointer-events:none;
   background:linear-gradient(var(--edge-tint,transparent),var(--edge-tint,transparent)),var(--edge-photo,none);
   transform:scaleY(-1);
-  --fade:linear-gradient(#000 35%,transparent calc(100% - var(--edge-solid,3px)));
+  --fade:linear-gradient(#000 35%,transparent calc(100% - 3px));
   -webkit-mask-image:var(--fade);mask-image:var(--fade)
 }
-.iosStandalone body:has(#backdrop.lake) #iosEdge::after,
-.iosStandalone .device .home:has(.wall.lake)::before{filter:hue-rotate(var(--rotate))}
+.iosStandalone body:has(#app>.home):has(#splash[hidden]) #iosEdge::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:var(--home-fill) var(--home-position)/var(--home-size) no-repeat
+}
+.iosStandalone body:has(#backdrop.lake) #iosEdge::after{filter:hue-rotate(var(--rotate))}
 #scrollEdge{display:none}
 body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scrollEdge{
   display:block;position:fixed;inset:0 0 auto;z-index:4;pointer-events:none;
@@ -93,6 +95,7 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 #backdrop{position:fixed;inset:0;pointer-events:none;background-color:var(--soft)}
 #backdrop.wallHidden{opacity:0}
 #backdrop,.intro-wall,#app>.home>.mist,.home>.wall{top:var(--edge-top)}
+#backdrop.homeWall,#app>.home>.mist,#app>.home>.wall,.device .home>.wall{top:0}
 #backdrop.homeWall::after{display:none}
 #backdrop::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 46%,transparent)}
 .nightMode #backdrop::after{background:color-mix(in srgb,#111015 58%,transparent)}
@@ -374,12 +377,17 @@ body:has(.gifLayer.placing){overflow:hidden}
 .orbitNeedle svg{transform:translateY(-50%);filter:drop-shadow(0 0 2px var(--surface))}
 @keyframes orbit{to{transform:rotate(360deg)}}
 @media(max-width:900px){.yearGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:901px) and (orientation:landscape){
+  #app .page:has(.yearGrid){min-height:100dvh;display:flex;flex-direction:column}
+  .calendarPanel:has(.yearGrid){flex:1;display:flex;flex-direction:column}
+  .yearGrid{flex:1;align-content:space-between}
+}
 @media(min-width:901px) and (max-height:1030px){
   #app .page:has(.yearGrid){padding-top:max(24px,calc(env(safe-area-inset-top,0px) + 22px));padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px);width:min(100% - 48px,1200px)}
-  .page:has(.yearGrid)>header{margin-bottom:10px}
+  .page:has(.yearGrid)>header{margin-bottom:clamp(14px,2dvh,20px)}
   .calendarPanel:has(.yearGrid){position:relative;padding:16px 3.2%}
   .calendarPanel:has(.yearGrid) .viewPicker{position:absolute;top:18px;left:50%;translate:-50% 0;width:28%}
-  .calendarPanel:has(.yearGrid) .bar{margin-bottom:8px}
+  .calendarPanel:has(.yearGrid) .bar{margin-bottom:clamp(14px,2dvh,20px)}
   .yearGrid{gap:clamp(12px,1.7dvh,22px) 4%}
   .miniMonth{gap:4px}
   .miniMonth b{font-size:17px}
