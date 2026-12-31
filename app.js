@@ -293,18 +293,19 @@ function go(to,arg,settingsSaved=false){
   window.scrollTo(0,0)
   document.body.classList.remove('pageScrolled')
   const color=$('meta[name="theme-color"]').content
-  if(crossingHome&&color!==oldColor){
-    try{
-      sessionStorage.setItem(routeKey,JSON.stringify({page,month,selected,report,color,settingsSaved,at:Date.now()}))
-      document.dispatchEvent(new Event('schedulerreload'))
-      location.reload()
-      return
-    }catch{
-      // The destination is already usable when session storage is unavailable.
-      try{sessionStorage.removeItem(routeKey)}catch{}
-    }
-  }
+  if(crossingHome&&color!==oldColor&&refreshRoute(color,settingsSaved))return
   if(settingsSaved)toast('설정을 저장했어요.')
+}
+function refreshRoute(color,settingsSaved=false){
+  try{
+    sessionStorage.setItem(routeKey,JSON.stringify({page,month,selected,report,color,settingsSaved,at:Date.now()}))
+    document.dispatchEvent(new Event('schedulerreload'))
+    location.reload()
+    return true
+  }catch{
+    try{sessionStorage.removeItem(routeKey)}catch{}
+    return false
+  }
 }
 function frame(title,body,action='',back='home',cls='',picker=''){
   return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div>${picker}<div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
@@ -341,8 +342,17 @@ function home(config=homeConfig(),preview=false,model=config.homeModel){
     </button>
   </div>`
 }
+const examText=value=>value?value.replaceAll('-','. ')+'.':''
+function examDateField(id){
+  const label=id==='settingsDate'?'aria-labelledby="settingsDateLabel"':'required'
+  return `<span class="examDate"><input type="date" id="${id}" ${label} min="2000-01-01" max="2099-12-31" value="${data.exam}"><span aria-hidden="true">${examText(data.exam)}</span></span>`
+}
+function syncExamDate(input){
+  if(input.matches?.('.examDate input'))input.nextElementSibling.textContent=examText(input.value)
+}
+for(const event of ['input','change'])document.addEventListener(event,e=>syncExamDate(e.target))
 function examDialog(){
-  modal('수능 D-Day',`<form id="examForm"><label>수능 시험일<input required type="date" id="target" min="2000-01-01" max="2099-12-31" value="${data.exam}"></label>
+  modal('수능 D-Day',`<form id="examForm"><label>수능 시험일${examDateField('target')}</label>
     <div class="line center examYears">${button('set:2027-11-18','2028학년도')}${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`,false,true)
   sheet.focus({preventScroll:true})
 }
@@ -792,6 +802,7 @@ let lastPage='home'
 async function act(action){
   const cut=action.indexOf(':'),what=cut<0?action:action.slice(0,cut),id=cut<0?undefined:action.slice(cut+1)
   switch(what){
+    case 'exitApp':exitApp();break
     case 'home':go('home');break
     case 'close':dismissSheet(true);break
     case 'replay':playIntro();break
@@ -812,7 +823,7 @@ async function act(action){
       go('stats',id);break
     case 'returnStats':go(lastPage,({calendar:month,subject:subjectId,week:selected})[lastPage]);break
     case 'exam':examDialog();break
-    case 'set':$('#target').value=id;break
+    case 'set':$('#target').value=id;syncExamDate($('#target'));break
     case 'today':agendaDialog();break
     case 'check':
       if(data.tasks[id]){
@@ -998,6 +1009,12 @@ function setAdminFeature(feature,enabled){
 document.addEventListener('change',async e=>{
   if(e.target.id==='planFile'){const file=e.target.files[0];e.target.value='';if(file)await importPlan(file);return}
   const input=e.target
+  if(input.id==='ipadExitShortcut'){
+    data.ipadExitShortcut=input.checked
+    save()
+    input.checked=!!data.ipadExitShortcut
+    return
+  }
   const feature=input.closest('#adminFeature')&&adminCords.find(entry=>entry.id===input.id)
   if(feature){setAdminFeature(feature,input.checked);return}
   if(input.id==='gifFile'){
@@ -1275,7 +1292,17 @@ async function launchApp(){
     }
   }finally{
     skipLogo=null
-    if(run===introRun)hideIntro()
+    if(run===introRun){
+      hideIntro()
+      // Only the first completed launch in this tab. A route resume skips the intro.
+      const key=routeKey+':opened'
+      try{
+        if(!sessionStorage.getItem(key)){
+          sessionStorage.setItem(key,'1')
+          refreshRoute($('meta[name="theme-color"]').content)
+        }
+      }catch{} // Storage may be disabled. Leave the ready home screen visible.
+    }
   }
 }
 launchApp()

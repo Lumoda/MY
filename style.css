@@ -395,7 +395,6 @@ progress::-webkit-progress-value{background:var(--accent)}
 .swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:3px}
 .shade0{background:#b39af8}.shade1{background:#85b8f7}.shade2{background:#63cfb5}.shade3{background:#ed92ca}.shade4{background:#f3b598}
 .switch{margin:26px 0;color:var(--ink);font-size:16px}
-.switch input{width:24px;height:24px;accent-color:var(--accent);margin:0}
 #toast:not(:empty){position:fixed;inset:auto auto calc(var(--bar-height) + var(--safe-bottom) + 12px) 50%;margin:0;border:none;translate:-50% 0;background:var(--ink);color:white;padding:12px 20px;border-radius:24px;z-index:4;max-width:90vw;width:max-content;pointer-events:none}
 @media(max-width:680px){
  .page,.page.wide{width:calc(100% - 20px);padding-top:max(26px,calc(env(safe-area-inset-top,0px) + 22px))}
@@ -464,10 +463,26 @@ thead th,tfoot td,tfoot th{background:hsl(var(--h) 38% 97%)}
 .ring.active{border-color:var(--accent)}
 .timer .primary{min-height:48px}
 .switch label{color:inherit;font:inherit;font-weight:600}
-.switch input{appearance:none;-webkit-appearance:none;width:52px;height:31px;border-radius:30px;padding:2px;background:#d7d6db;cursor:pointer;border:0;transition:background .22s}
-.switch input:checked{background:var(--accent)}
-.switch input:before{content:'';display:block;background:white;box-shadow:0 1px 5px #0002;border-radius:50%;width:27px;height:27px;transition:transform .22s}
-.switch input:checked:before{transform:translateX(21px)}
+.switch{--track:#37365324;--reflection:#ffffffc0;--thumb:#fffffff2;min-height:44px}
+.nightMode .switch{--track:#0004;--reflection:#ffffff36;--thumb:#ffffffdc}
+.switch input{
+  appearance:none;-webkit-appearance:none;flex:none;width:60px;height:32px;margin:0;
+  padding:4px;border:0;border-radius:16px;cursor:pointer;background:var(--track);
+  -webkit-backdrop-filter:blur(4px) saturate(120%);backdrop-filter:blur(4px) saturate(120%);
+  box-shadow:inset 1px 1px 1px var(--reflection),inset 0 0 0 1px #85839730;
+  transition:background-color .3s ease
+}
+.switch input:checked{background-color:color-mix(in srgb,var(--accent) 68%,transparent)}
+.switch input::before{
+  content:'';display:block;width:24px;height:24px;border-radius:50%;
+  background:var(--thumb);box-shadow:inset 1px 1px 1px white,0 1px 3px #10112621;
+  transition:transform .3s ease
+}
+.switch input:checked::before{transform:translateX(28px)}
+@media(prefers-reduced-transparency:reduce){
+  .switch input{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:var(--button)}
+  .switch input:checked{background-color:var(--accent)}
+}
 .previews>div{position:relative}
 .coverBtn,.cropAction{display:none}
 .custom.previews .coverBtn{display:block;position:absolute;inset:0;width:100%;border-radius:10px}

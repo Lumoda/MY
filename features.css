@@ -125,22 +125,29 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 #examForm label{min-width:0}
 #examForm .examYears{flex-wrap:wrap;font-variant-numeric:tabular-nums}
 #examForm .examYears .pill{flex:0 0 8em}
+/* The iPad date picker draws its own baseline. Place a centered readout on
+   the same grid cell, leaving the entire native input available for taps. */
+.examDate{display:grid;grid-template-columns:minmax(0,1fr);margin-top:8px;color:var(--ink);font:500 16px/1.25 -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif}
+.examDate:has(#settingsDate){width:min(180px,62%);margin:0}
+.examDate>*{grid-area:1/1;font-variant-numeric:tabular-nums}
+.examDate>span{place-self:center;pointer-events:none;position:relative;white-space:nowrap}
 #examForm #target,#settingsDate{
   -webkit-appearance:none;appearance:none;position:relative;
-  box-sizing:border-box;max-inline-size:100%;min-inline-size:0;
-  padding:0 10px;text-align:center;font-variant-numeric:tabular-nums
+  box-sizing:border-box;inline-size:100%;min-inline-size:0;margin:0;
+  padding:0 10px;text-align:center;-webkit-text-fill-color:transparent
 }
-#examForm #target{inline-size:100%;block-size:54px}
-#settingsDate{inline-size:min(180px,62%);block-size:48px;margin:0}
-/* Center the date itself, independently of the browser's picker button. */
-:is(#target,#settingsDate)::-webkit-date-and-time-value{
-  display:flex;justify-content:center;align-items:center;margin:0;text-align:center
-}
-:is(#target,#settingsDate)::-webkit-datetime-edit{
-  flex:none;margin-inline:auto;padding:0;text-align:center
-}
+#target{block-size:54px}
+#settingsDate{block-size:48px}
+.examDate input::-webkit-date-and-time-value{opacity:0}
+.examDate input::-webkit-datetime-edit{opacity:0}
 :is(#target,#settingsDate)::-webkit-calendar-picker-indicator{
   position:absolute;inset-inline-end:6px;margin:0
+}
+@media(pointer:fine){
+  .examDate input:is(#target,#settingsDate):focus{-webkit-text-fill-color:currentColor}
+  .examDate input:focus::-webkit-datetime-edit{opacity:1}
+  .examDate input:focus::-webkit-date-and-time-value{opacity:1}
+  .examDate input:focus+span{visibility:hidden}
 }
 #sheet:has(#examForm):focus{outline:none}
 #sheet.drawer:focus{outline:none}
@@ -195,7 +202,6 @@ body:has(#backdrop.lake.homeWall) #app>.home>.homeBar,.device .wall.lake~.homeBa
 .homeBar button:focus-visible{outline-offset:-4px}
 .device .homeBar{padding-inline:1%}
 .nightMode :is(input:not([type=checkbox],[type=range],[type=color]),textarea,.segments){background:var(--button)}
-.nightMode .switch input:not(:checked){background:#504d58}
 .nightMode .day span:not(.specialLabel){background:#ffffff0a}
 .nightMode :is(.day:hover,.task:hover,.entry:hover,.folder:hover,.chart button:hover){background-color:var(--button)}
 .nightMode :is(.perfect,footer i){background:hsl(var(--h) 40% 31%)}
@@ -269,6 +275,14 @@ details[open]>summary .disclosureArrow{transform:rotate(90deg)}
 #adminFeature ul{margin:0;padding-inline-start:24px}
 #adminFeature li{padding-inline-end:4px;overflow-wrap:anywhere}
 #adminFeature li .subtle{margin-inline-start:8px}
+#adminFeature [data-do=exitApp]{margin-block:10px}
+#appExitScreen{
+  inset:0;margin:0;transform:none;width:100vw;max-width:none;height:100dvh;max-height:none;
+  border:0;border-radius:0;background:var(--surface);color:var(--ink);text-align:center;
+  align-content:center;justify-items:center;gap:12px
+}
+#appExitScreen[open]{display:grid}
+#appExitScreen p{margin:0 0 8px}
 #devModeButton{margin-top:12px}
 #developerMode{width:min(760px,94vw)}
 #developerMode header{margin-bottom:12px}

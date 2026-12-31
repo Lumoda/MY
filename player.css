@@ -9,11 +9,12 @@
   }
 }
 #app>.home .sideLines:not(:disabled):active{cursor:grabbing;scale:1}
-/* The detached iPad dock sits at z-index 3. Blur the entire scene above it. */
+/* Raising the home scene must not move its side mist over the detached dock. */
+#app>.home:has(#controlDeck:not([hidden]))>.mist{visibility:hidden}
 #app>.home:has(#controlDeck:not([hidden])){z-index:4;pointer-events:none}
 #app>.home:has(#controlDeck:not([hidden]))>.tabs,#controlDeck.open{pointer-events:auto}
 #app>.home:has(#controlDeck:not([hidden]))::before{
-  content:"";position:absolute;inset:0;background:linear-gradient(#19182088,#100e19c2);
+  content:"";position:absolute;inset:0 0 calc(var(--bar-height) + var(--safe-bottom));background:linear-gradient(#19182088,#100e19c2);
   -webkit-backdrop-filter:blur(19px) saturate(.8);backdrop-filter:blur(19px) saturate(.8);
   opacity:var(--quick,0);pointer-events:none;z-index:4
 }

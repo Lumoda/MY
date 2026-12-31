@@ -397,16 +397,16 @@ function settings(){
   return frame('설정',`<section class="glass panel prefs">
     <h2>홈 화면 미리보기</h2>
     <div class="previews"><div class="currentDevice"><div class="device" inert></div><small></small>${button('adjustCurrent','','coverBtn','사진 위치 조정 열기')}</div></div>
-    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
+    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
     <div class="cropAction">${button('adjustCurrent','사진 위치 조정','subtle')}</div>
     ${toggleRow('allPages','모든 화면에 배경 적용',data.allPages)}
-    ${toggleRow('glassMode','Glass Mode',data.glassMode)}
+    ${toggleRow('glassMode','Liquid Glass Mode',data.glassMode)}
     <hr><div class="palettes">${colorPicker('color','테마 색상',themeHex,data.customColor)}${colorPicker('introColor','시작 화면 배경',introHex,data.launchColor)}</div>
     ${toggleRow('dark','다크 모드',data.dark)}
     <div class="line center">${button('storeTheme','테마 저장하기')+button('themes','테마 불러오기')}</div>
     <hr><label class="titleField">시작 화면 이름<input id="appTitle" type="text" maxlength="28" value="${escapeHTML(data.title||appName)}" placeholder="L.Scheduler"></label>
     <div class="line spread switch"><label for="intro">시작 애니메이션</label><div class="line">${button('replay',icon('play',14)+'미리보기','subtle')}<input type="checkbox" id="intro" ${data.intro?'checked':''}></div></div>
-    <hr><div class="line spread"><b id="settingsDateLabel">수능 시험일</b><input type="date" id="settingsDate" aria-labelledby="settingsDateLabel" min="2000-01-01" max="2099-12-31" value="${data.exam}"></div>
+    <hr><div class="line spread"><b id="settingsDateLabel">수능 시험일</b>${examDateField('settingsDate')}</div>
     ${toggleRow('late','자정 이후 일정 <small id="cutoff"></small>',data.late)}
     <details class="quickSettings"><summary>간편 모드 설정 <span class="disclosureArrow" aria-hidden="true">▸</span></summary>
       ${Object.entries(quickNames).map(([k,name])=>toggleRow('quick-'+k,name,draft.controls[k]??true)).join('')}
@@ -587,7 +587,8 @@ const adminCords=[
   {
     key:'merry',id:'adminMerry',label:'메리 노래',
     sealed:'2C5S2BN2Fo730eXS0zMsuqLNvHt8ZV77Ak/TAvJRx3vQmG8KpYKl7H4='
-  }
+  },
+  {label:'나가기',command:'exitApp',sealed:'rA1TEIgsuAEIh1IYu/PFnTrTJX0u+xBSaQq/yAvlO0pM0B2+Og=='}
 ]
 const cordBytes=new TextEncoder()
 const decodeCordBytes=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0))
@@ -609,10 +610,43 @@ function adminFeature(){
     return
   }
   const feature=adminCords.find(entry=>normalizeCord(entry.cord??entry.label)===code)
+  if(feature?.command){
+    panel.innerHTML=button(feature.command,'확인','primary')+(isShortcutIPad()?`
+      ${toggleRow('ipadExitShortcut','Apple 단축어로 홈 화면 이동',data.ipadExitShortcut)}
+      <small>단축어 앱에서 ‘L.Scheduler 나가기’를 만들고 ‘홈 화면으로 이동’ 동작을 넣어 주세요.</small>`:'')
+    return
+  }
   if(feature){
     panel.innerHTML=toggleRow(feature.id,feature.label,data.admin?.[feature.key])+
       (feature.hint?`<small>${feature.hint}</small>`:'')
   }
+}
+function isShortcutIPad(){
+  return /iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+}
+function exitApp(){
+  if($('#appExitScreen')||page!=='settings'||!$('.adminSettings')?.open||
+    normalizeCord($('#adminCode')?.value||'')!=='나가기')return
+  document.dispatchEvent(new Event('schedulerexit'))
+  const dialog=document.createElement('dialog')
+  dialog.id='appExitScreen'
+  dialog.setAttribute('aria-labelledby','appExitTitle')
+  dialog.innerHTML='<h2 id="appExitTitle">L.Scheduler</h2><p>앱을 다시 열 수 있어요.</p><button type="button" class="primary">앱 열기</button>'
+  let wasHidden=false
+  const onVisibility=()=>{
+    if(document.hidden)wasHidden=true
+    else if(wasHidden)dialog.close()
+  }
+  dialog.querySelector('button').addEventListener('click',()=>dialog.close())
+  dialog.addEventListener('close',()=>{
+    document.removeEventListener('visibilitychange',onVisibility)
+    dialog.remove()
+    go('home')
+  },{once:true})
+  document.addEventListener('visibilitychange',onVisibility)
+  document.body.append(dialog)
+  dialog.showModal()
+  if(isShortcutIPad()&&data.ipadExitShortcut)location.href='shortcuts://run-shortcut?name='+encodeURIComponent('L.Scheduler 나가기')
 }
 async function openCordDirectory(form){
   const pin=form.querySelector('#cordPin')

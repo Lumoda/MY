@@ -23,7 +23,7 @@ function calendar(){
   const start=sunday(month)
   const end=new Date(+month.slice(0,4),+month.slice(5,7),0)
   const cells=Math.ceil((end.getDate()+date(month).getDay())/7)*7
-  const wrap=content=>frame('캘린더',`<section class="glass panel calendarPanel">${content}</section>`,screenTime(true),'home','',viewPicker(yearMode?2:1))
+  const wrap=content=>frame('캘린더',`<section class="glass panel calendarPanel">${content}</section>`,yearMode?'':screenTime(true),'home','',viewPicker(yearMode?2:1))
   if(yearMode)return wrap(yearCalendar())
   const dates=Array.from({length:cells},(_,i)=>shift(start,i))
   const now=Date.now()

@@ -328,7 +328,7 @@ function openLiveDeveloper(trigger){
       <button type="button" data-dev-page="today">오늘의 일정</button></div>
     </details>
     <details open><summary>CORD 기능</summary><div class="liveFlags">
-      ${adminCords.map(feature=>`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.label}</label>`).join('')}
+      ${adminCords.filter(feature=>!feature.command).map(feature=>`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.label}</label>`).join('')}
     </div></details>
     <details id="liveActions"><summary>현재 화면의 기능</summary><ul></ul></details>
     <details open><summary>화면 텍스트</summary>
