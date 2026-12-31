@@ -9,18 +9,12 @@
   }
 }
 #app>.home .sideLines:not(:disabled):active{cursor:grabbing;scale:1}
-/* Raising the home scene must not move its side mist over the detached dock. */
+/* Place one backdrop above either dock layout and below the deck controls. */
 #app>.home:has(#controlDeck:not([hidden]))>.mist{visibility:hidden}
-#app>.home:has(#controlDeck:not([hidden])){z-index:4;pointer-events:none}
+#app>.home:has(#controlDeck:not([hidden])){z-index:4;isolation:auto;pointer-events:none}
 #app>.home:has(#controlDeck:not([hidden]))>.tabs,#controlDeck.open{pointer-events:auto}
-#app:has(>.home #controlDeck:not([hidden]))>.tabs,
-#app>.home:has(#controlDeck:not([hidden]))>.tabs{
-  filter:blur(7px);
-  clip-path:inset(0)
-}
-#app>.tabs,#app>.home>.tabs{transition:filter .2s ease}
 #app>.home:has(#controlDeck:not([hidden]))::before{
-  content:"";position:absolute;inset:0 0 calc(var(--bar-height) + var(--safe-bottom));background:linear-gradient(#19182088,#100e19c2);
+  content:"";position:absolute;inset:0;background:linear-gradient(#19182088,#100e19c2);
   -webkit-backdrop-filter:blur(19px) saturate(.8);backdrop-filter:blur(19px) saturate(.8);
   opacity:var(--quick,0);pointer-events:none;z-index:4
 }

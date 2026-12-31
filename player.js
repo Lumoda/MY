@@ -447,8 +447,7 @@
   const rise=button=>Number(button.style.getPropertyValue('--rise'))
   const drawBars=(button,t)=>{
     button.style.setProperty('--rise',t)
-    const home=button.parentElement
-    home.style.setProperty('--quick',t)
+    button.parentElement.style.setProperty('--quick',t)
     if(t>0&&(!deck.isConnected||deck.hidden))mountDeck(button)
     if(t===0&&deck.isConnected&&!isOpen())deck.hidden=true
   }
