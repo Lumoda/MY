@@ -22,11 +22,6 @@
   --pane:rgba(25,25,33,.58);--control:rgba(151,155,177,.13);--well:#13122069;
   --lens:linear-gradient(157deg,#ffffff19,transparent 46% 77%,#ffffff0a)
 }
-.glassMode body:has(#app>.page):not(.wallEverywhere){
-  background-image:linear-gradient(var(--page-fill),transparent 100px),
-    radial-gradient(ellipse at 7% 14%,hsl(var(--h) 82% 72% / .23),transparent 55%),
-    radial-gradient(ellipse at 97% 68%,hsl(calc(var(--h) - 42) 76% 69% / .18),transparent 60%)
-}
 .glassMode #app .page :is(.panel.glass,.folder.glass,.entry.glass,.ring),
 .glassMode #sheet[open],.glassMode #homeTodo,.glassMode #toast:popover-open,
 .glassMode #app .page>header{
