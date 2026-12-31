@@ -60,8 +60,14 @@ function save(){
   finally {if(scheduledStart!==data.start)scheduleTick()}
 }
 const dbReady=firstPaint.then(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open('Lumoda',1)
-  req.onupgradeneeded=()=>{ req.result.createObjectStore('media'); req.result.createObjectStore('notes',{keyPath:'id'}) }
+  const req=indexedDB.open('Lumoda',2)
+  req.onupgradeneeded=event=>{
+    if(event.oldVersion===0){
+      req.result.createObjectStore('media')
+      req.result.createObjectStore('notes',{keyPath:'id'})
+    }
+    req.transaction.objectStore('notes').createIndex('subject','subject')
+  }
   req.onsuccess=()=>{
     const conn=req.result
     conn.onversionchange=()=>conn.close()
@@ -109,6 +115,14 @@ async function db(store,op,...args){
   if(op==='put')return writeAttachment(args[0],value=>request(value,...args.slice(1)))
   const result=await request(...args)
   return op==='get'||op==='getAll'?unpackAttachment(result):result
+}
+async function notesForSubject(subject){
+  const conn=await dbReady
+  return new Promise((resolve,reject)=>{
+    const request=conn.transaction('notes').objectStore('notes').index('subject').getAll(subject)
+    request.onsuccess=()=>resolve(unpackAttachment(request.result))
+    request.onerror=()=>reject(request.error)
+  })
 }
 const themes=['라벤더','블루','민트','로즈','피치']
 const themeHex=['#7443cf','#2863c2','#137764','#b42c75','#b34817']
@@ -201,7 +215,7 @@ function modal(title,html,drawer=false,focusDialog=false){
   sheet.classList.toggle('drawer',drawer)
   sheet.setAttribute('aria-label',title)
   sheet.toggleAttribute('autofocus',focusDialog)
-  sheet.innerHTML=`<header><h2>${title}</h2>${circle('close','close','닫기')}</header>${html}`
+  sheet.innerHTML=`<header><h2${focusDialog?' tabindex="-1" autofocus':''}>${title}</h2>${circle('close','close','닫기')}</header>${html}`
   if(!sheet.open){
     if(drawer){
       sheet.show()
@@ -422,7 +436,7 @@ function clearUrls(){ noteUrls.forEach(u=>URL.revokeObjectURL(u)); noteUrls=[] }
 function url(file){ const u=URL.createObjectURL(file);noteUrls.push(u);return u }
 async function showNotes(){
   const id=subjectId
-  const list=(await db('notes','getAll')).filter(n=>n.subject===id).sort((a,b)=>b.updated-a.updated)
+  const list=(await notesForSubject(id)).sort((a,b)=>b.updated-a.updated)
   if(page!=='subject'||id!==subjectId)return
   $('#entries').innerHTML=list.length?list.map(n=>button('edit:'+n.id,`${n.file?'<img loading="lazy" src="'+url(n.file)+'" alt="문제 사진">':''}<span>${escapeHTML(n.text)}</span><small>${fmt(key(new Date(n.updated)),true)}</small>`,'glass entry')).join(''):empty('notes','저장된 오답이 없어요.','newNote','첫 오답 작성')
 }
@@ -803,7 +817,6 @@ let lastPage='home'
 async function act(action){
   const cut=action.indexOf(':'),what=cut<0?action:action.slice(0,cut),id=cut<0?undefined:action.slice(cut+1)
   switch(what){
-    case 'exitApp':exitApp();break
     case 'home':go('home');break
     case 'close':dismissSheet(true);break
     case 'replay':playIntro();break
@@ -857,7 +870,7 @@ async function act(action){
     case 'newSubject':case 'rename':subjectDialog(what==='rename');break
     case 'deleteSubject':
       if(confirm('이 요약노트와 안에 저장한 오답을 모두 삭제할까요?')){
-        for(const note of (await db('notes','getAll')).filter(n=>n.subject===subjectId))await db('notes','delete',note.id)
+        for(const note of await notesForSubject(subjectId))await db('notes','delete',note.id)
         data.subjects=data.subjects.filter(s=>s.id!==subjectId);save();go('notes')
       }break
     case 'deleteAllNotes':
@@ -1011,12 +1024,6 @@ function setAdminFeature(feature,enabled){
 document.addEventListener('change',async e=>{
   if(e.target.id==='planFile'){const file=e.target.files[0];e.target.value='';if(file)await importPlan(file);return}
   const input=e.target
-  if(input.id==='ipadExitShortcut'){
-    data.ipadExitShortcut=input.checked
-    save()
-    input.checked=!!data.ipadExitShortcut
-    return
-  }
   const feature=input.closest('#adminFeature')&&adminCords.find(entry=>entry.id===input.id)
   if(feature){setAdminFeature(feature,input.checked);return}
   if(input.id==='gifFile'){

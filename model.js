@@ -65,12 +65,30 @@ function agenda(data, day, today = studyDay(new Date(),data.late)) {
 function free(data, day) {
   return planHours(data).filter(h=>!data.locked[day+'-'+h]).length
 }
+const sessionIndexes=new WeakMap()
+function sessionsForDay(sessions,day){
+  let index=sessionIndexes.get(sessions)
+  if(!index||index.length!==sessions.length){
+    index={length:sessions.length,days:new Map(),spanning:[]}
+    sessions.forEach((session,i)=>{
+      const first=key(new Date(session.start))
+      const last=key(new Date(session.end))
+      const entry={...session,index:i}
+      if(first!==last){index.spanning.push(entry);return}
+      if(!index.days.has(first))index.days.set(first,[])
+      index.days.get(first).push(entry)
+    })
+    sessionIndexes.set(sessions,index)
+  }
+  return [...(index.days.get(day)||[]),...index.spanning]
+}
 function records(data, day, now = Date.now()) {
   const min = +date(day), max = +date(shift(day,1))
-  const all = data.start ? [...data.sessions,{start:data.start,end:now,live:true}] : data.sessions
-  const rows = all.map((s,index)=>({...s,index,from:Math.max(min,s.start),to:Math.min(max,s.end),running:!!s.live,live:!!s.live && now<max}))
-    .filter(s=>s.start<max && (s.end>min || s.start===min))
-    .sort((a,b)=>b.from-a.from)
+  const all = sessionsForDay(data.sessions,day)
+  if(data.start)all.push({start:data.start,end:now,live:true,index:data.sessions.length})
+  const rows = all.filter(s=>s.start<max && (s.end>min || s.start===min))
+    .map(s=>({...s,from:Math.max(min,s.start),to:Math.min(max,s.end),running:!!s.live,live:!!s.live && now<max}))
+    .sort((a,b)=>b.from-a.from||a.index-b.index)
   return {rows,total:rows.reduce((v,r)=>v+Math.max(0,r.to-r.from),0)}
 }
 if(typeof module!=='undefined') module.exports={key,date,shift,studyDay,weekOf,delta,initial,agenda,free,records,duration}

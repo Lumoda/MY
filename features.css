@@ -230,7 +230,8 @@ body:has(#backdrop.lake.homeWall) #app>.home>.homeBar,.device .wall.lake~.homeBa
   position:absolute;inset:0;align-items:flex-end;padding-bottom:12px;border-radius:inherit;
   font-size:13px;font-weight:700;letter-spacing:.06em;line-height:18px;gap:8px
 }
-.modelChoice>button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.modelChoice>button[aria-pressed=true]{color:var(--accent)}
+#sheet header h2[tabindex="-1"]:focus{outline:none}
 .modelChoice>button:active{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .modelChoice>button span{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--accent-ink)}
 .modelChoice>button[aria-pressed=false] span{color:transparent;background:none;box-shadow:inset 0 0 0 1px var(--border)}
@@ -275,14 +276,6 @@ details[open]>summary .disclosureArrow{transform:rotate(90deg)}
 #adminFeature ul{margin:0;padding-inline-start:24px}
 #adminFeature li{padding-inline-end:4px;overflow-wrap:anywhere}
 #adminFeature li .subtle{margin-inline-start:8px}
-#adminFeature [data-do=exitApp]{margin-block:10px}
-#appExitScreen{
-  inset:0;margin:0;transform:none;width:100vw;max-width:none;height:100dvh;max-height:none;
-  border:0;border-radius:0;background:var(--surface);color:var(--ink);text-align:center;
-  align-content:center;justify-items:center;gap:12px
-}
-#appExitScreen[open]{display:grid}
-#appExitScreen p{margin:0 0 8px}
 #devModeButton{margin-top:12px}
 #developerMode{width:min(760px,94vw)}
 #developerMode header{margin-bottom:12px}
@@ -316,7 +309,16 @@ details[open]>summary .disclosureArrow{transform:rotate(90deg)}
 #liveDeveloper label{color:#d1eee6}
 #liveDeveloper .liveFlags label{display:flex;align-items:center;gap:5px;padding-inline:4px}
 #liveActions ul{margin:6px 0 0;padding-inline-start:22px;max-height:136px;overflow:auto;overflow-wrap:anywhere}
-#liveDeveloper input[type=checkbox]{width:auto;margin:0;accent-color:#81ead0}
+#liveDeveloper input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:none;
+  width:17px;height:17px;margin:0;padding:0;border:1px solid #81ead0;border-radius:3px;
+  background:transparent;cursor:pointer
+}
+#liveDeveloper input[type=checkbox]:checked{background:#81ead0}
+#liveDeveloper input[type=checkbox]:checked::before{
+  content:"";width:4px;height:8px;border:solid #102623;border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg)
+}
 #liveDeveloper textarea{margin:4px 0 8px;padding:8px;background:#192929;color:#f1fffb}
 #liveStatus{margin:4px 0 8px;color:#b3d8cf}
 #app.livePicking,#app.livePicking *{cursor:crosshair!important}

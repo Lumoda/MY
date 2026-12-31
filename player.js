@@ -482,10 +482,6 @@
     }
     settleBars(button,open)
   }
-  document.addEventListener('schedulerexit',()=>{
-    audio.pause()
-    if(isOpen())toggleCard(false)
-  })
   player.addEventListener('click',e=>{
     const target=e.target.closest('button')
     const action=target?.dataset.key

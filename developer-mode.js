@@ -357,10 +357,8 @@ function openLiveDeveloper(trigger){
       <button type="button" data-dev-page="today">오늘의 일정</button></div>
     </details>
     <details open><summary>CORD 기능</summary><div class="liveFlags">
-      ${adminCords.map(feature=>feature.command
-        ?`<button type="button" data-dev-command="${feature.command}">${feature.label}</button>`
-        :`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.label}</label>`).join('')}
-    </div></details>
+      ${adminCords.map(feature=>`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.key==='gif'?'GIF 수정 권한':feature.label}</label>`).join('')}
+    </div><button type="button" id="liveGif" ${data.admin?.gif?'':'hidden'}>GIF 설정 열기</button></details>
     <details id="liveActions"><summary>현재 화면의 기능</summary><ul></ul></details>
     <details open><summary>화면 텍스트</summary>
       <button type="button" id="livePick" aria-pressed="false">화면에서 선택</button>
@@ -475,15 +473,10 @@ function openLiveDeveloper(trigger){
     }
   })
   panel.addEventListener('click',e=>{
-    const command=e.target.closest('[data-dev-command]')?.dataset.devCommand
-    if(command){
-      const feature=adminCords.find(item=>item.command===command)
-      if(page!=='settings'){status.textContent='설정 화면에서 이 명령을 선택해 주세요.';return}
-      $('.adminSettings').open=true
-      $('#adminCode').value=feature.cord??feature.label
-      adminFeature()
-      $('#adminFeature').scrollIntoView({block:'center'})
-      status.textContent='설정의 CORD에서 확인을 눌러 실행하세요.'
+    if(e.target.closest('#liveGif')&&data.admin?.gif){
+      setPicking(false)
+      if(page!=='settings')go('settings')
+      gifDialog().catch(fail)
       return
     }
     const destination=e.target.closest('[data-dev-page]')?.dataset.devPage
@@ -499,6 +492,7 @@ function openLiveDeveloper(trigger){
     if(feature){
       setAdminFeature(feature,e.target.checked)
       e.target.checked=!!data.admin?.[feature.key]
+      find('liveGif').hidden=!data.admin?.gif
     }
   })
   saveText.addEventListener('click',()=>updateText(false))

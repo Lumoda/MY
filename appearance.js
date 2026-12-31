@@ -539,7 +539,7 @@ async function showThemes(){
     if(saved)list.push([k,saved.name,saved.file?url(saved.file):sourceFor({...saved.settings,admin:data.admin})])
   }
   if(page!=='settings')return
-  modal('테마 불러오기',list.length?list.map(([k,name,src])=>`<div class="savedTheme" data-theme="${k}">${button('loadTheme:'+k,`<img alt="" src="${src}"><b>${escapeHTML(name)}</b>${icon('next',17)}`,'themeRow')}${button('deleteTheme:'+k,'삭제','subtle danger themeDelete')}</div>`).join(''):'<p>저장한 테마가 없어요.</p>')
+  modal('테마 불러오기',list.length?list.map(([k,name,src])=>`<div class="savedTheme" data-theme="${k}">${button('loadTheme:'+k,`<img alt="" src="${src}"><b>${escapeHTML(name)}</b>${icon('next',17)}`,'themeRow')}${button('deleteTheme:'+k,'삭제','subtle danger themeDelete')}</div>`).join(''):'<p>저장한 테마가 없어요.</p>',false,true)
 }
 async function deleteTheme(id){
   const saved=await db('media','get',id)
@@ -586,8 +586,7 @@ const adminCords=[
   {
     key:'merry',id:'adminMerry',label:'메리 노래',
     sealed:'2C5S2BN2Fo730eXS0zMsuqLNvHt8ZV77Ak/TAvJRx3vQmG8KpYKl7H4='
-  },
-  {label:'나가기',command:'exitApp',sealed:'rA1TEIgsuAEIh1IYu/PFnTrTJX0u+xBSaQq/yAvlO0pM0B2+Og=='}
+  }
 ]
 const cordBytes=new TextEncoder()
 const decodeCordBytes=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0))
@@ -609,43 +608,10 @@ function adminFeature(){
     return
   }
   const feature=adminCords.find(entry=>normalizeCord(entry.cord??entry.label)===code)
-  if(feature?.command){
-    panel.innerHTML=button(feature.command,'확인','primary')+(isShortcutIPad()?`
-      ${toggleRow('ipadExitShortcut','Apple 단축어로 홈 화면 이동',data.ipadExitShortcut)}
-      <small>단축어 앱에서 ‘L.Scheduler 나가기’를 만들고 ‘홈 화면으로 이동’ 동작을 넣어 주세요.</small>`:'')
-    return
-  }
   if(feature){
     panel.innerHTML=toggleRow(feature.id,feature.label,data.admin?.[feature.key])+
       (feature.hint?`<small>${feature.hint}</small>`:'')
   }
-}
-function isShortcutIPad(){
-  return /iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
-}
-function exitApp(){
-  if($('#appExitScreen')||page!=='settings'||!$('.adminSettings')?.open||
-    normalizeCord($('#adminCode')?.value||'')!=='나가기')return
-  document.dispatchEvent(new Event('schedulerexit'))
-  const dialog=document.createElement('dialog')
-  dialog.id='appExitScreen'
-  dialog.setAttribute('aria-labelledby','appExitTitle')
-  dialog.innerHTML='<h2 id="appExitTitle">L.Scheduler</h2><p>앱을 다시 열 수 있어요.</p><button type="button" class="primary">앱 열기</button>'
-  let wasHidden=false
-  const onVisibility=()=>{
-    if(document.hidden)wasHidden=true
-    else if(wasHidden)dialog.close()
-  }
-  dialog.querySelector('button').addEventListener('click',()=>dialog.close())
-  dialog.addEventListener('close',()=>{
-    document.removeEventListener('visibilitychange',onVisibility)
-    dialog.remove()
-    go('home')
-  },{once:true})
-  document.addEventListener('visibilitychange',onVisibility)
-  document.body.append(dialog)
-  dialog.showModal()
-  if(isShortcutIPad()&&data.ipadExitShortcut)location.href='shortcuts://run-shortcut?name='+encodeURIComponent('L.Scheduler 나가기')
 }
 async function openCordDirectory(form){
   const pin=form.querySelector('#cordPin')
