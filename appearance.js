@@ -32,7 +32,7 @@ function cropFor(config,i=chosenIndex(config)){
 function backgroundChoice(config){return config.admin?.night&&config.bg==='night'?'night':'lake'}
 function sourceFor(config,fileURL){
   if(fileURL)return fileURL
-  if(backgroundChoice(config)==='lake')return 'lake.png'
+  if(backgroundChoice(config)==='lake')return 'lake.webp'
   const large=screenIndex()!==1 && (innerWidth*devicePixelRatio>1920||innerHeight*devicePixelRatio>1080)
   return large?'night@2x.webp':'night.jpg'
 }
@@ -454,6 +454,8 @@ function fitPreview(box,editIndex=null){
   home.style.setProperty('--home-top',px(top))
   home.style.setProperty('--safe-bottom',px(bottom))
   const barHeight=phone?(height<=480&&width>height?44:54):56
+  const topBarHeight=Math.min(48,barHeight)
+  home.style.setProperty('--top-bar-height',px(topBarHeight))
   home.style.setProperty('--bar-height',px(barHeight))
   home.style.setProperty('--symbol',px(phone?(height<=480&&width>height?21:Math.min(24,Math.max(21,width*.059))):24))
   home.style.setProperty('--handle',px(44))
@@ -463,7 +465,7 @@ function fitPreview(box,editIndex=null){
   const badge=home.querySelector('.countdown')
   const edge=Math.min(36,Math.max(18,min*.031))
   badge.style.fontSize=px(Math.min(24,Math.max(18,min*.026)))
-  if(home.classList.contains('horizon'))return {width,height:height-top-barHeight}
+  if(home.classList.contains('horizon'))return {width,height:height-top-topBarHeight}
   Object.assign(badge.style,{left:px(edge),top:px(edge+top),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
   return {width,height}
 }
@@ -473,6 +475,11 @@ function paintPreview(box,crop,editIndex){
   if(!wall)return
   const rect=paintWallpaper(wall,draft,draft.wall,crop,frame)
   const home=wall.parentElement
+  if(home.classList.contains('horizon')){
+    home.style.setProperty('--home-fill',wall.style.backgroundImage)
+    home.style.setProperty('--home-position',wall.style.backgroundPosition)
+    home.style.setProperty('--home-size',wall.style.backgroundSize)
+  }
   homeColors(home.style,{...frame,left:0,top:0},draft.palette,draft.ratio,crop)
   adaptGlass(home,draft.palette,draft.ratio,crop)
   return rect
@@ -698,7 +705,7 @@ const merryTracks=[{
   id:'merry-final-confession',
   title:'지구 최후의 고백을 (地球最後の告白を) - kemu',
   src:'merry-final-confession.m4a',
-  cover:'merry-final-confession.png'
+  cover:'merry-final-confession.webp'
 }]
 function merrySettings(){
   if(!data.admin?.merry||page!=='settings')return

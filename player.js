@@ -358,7 +358,7 @@
     updateCards()
   }
   function updateCards(){
-    if(!deck.isConnected||deck.hidden)return
+    if(document.hidden||!deck.isConnected||deck.hidden)return
     const d=new Date()
     const values={
       day:(d.getMonth()+1)+'월 '+d.getDate()+'일',
@@ -416,7 +416,14 @@
     data.dark=!data.dark
     save();theme(data);updateCards()
   })
-  setInterval(updateCards,1000)
+  let cardTimer
+  function scheduleCards(){
+    clearTimeout(cardTimer)
+    if(document.hidden||!deck.isConnected||!isOpen())return
+    updateCards()
+    cardTimer=setTimeout(scheduleCards,data.start?1000:60000-Date.now()%60000+10)
+  }
+  document.addEventListener('visibilitychange',scheduleCards)
   for(const name of ['online','offline','resize'])window.addEventListener(name,updateCards)
   let glide=0
   const rise=button=>Number(button.style.getPropertyValue('--rise'))
@@ -446,11 +453,11 @@
     button.setAttribute('aria-expanded',String(open))
     button.setAttribute('aria-label',open?'아래로 밀어 제어판 닫기':'위로 밀어 제어판 열기')
     deck.classList.toggle('open',open)
+    scheduleCards()
     deck.inert=!open
     player.classList.toggle('open',open&&!player.hidden)
     if(open){
       openList(false)
-      updateCards()
       if(system&&!player.hidden)refresh()
     }else{
       version++;clearTimeout(poll);dragging=false

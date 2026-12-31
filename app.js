@@ -53,24 +53,60 @@ function read(){
 function save(){
   try {localStorage.setItem(storageKey,JSON.stringify(data));return true}
   catch {read();toast('저장할 공간이나 권한이 부족해요.');return false}
+  finally {if(scheduledStart!==data.start)scheduleTick()}
 }
 read()
 today=studyDay(new Date(),data.late)
 const dbReady=new Promise((resolve,reject)=>{
   const req=indexedDB.open('Lumoda',1)
   req.onupgradeneeded=()=>{ req.result.createObjectStore('media'); req.result.createObjectStore('notes',{keyPath:'id'}) }
-  req.onsuccess=()=>resolve(req.result)
+  req.onsuccess=()=>{
+    const conn=req.result
+    conn.onversionchange=()=>conn.close()
+    resolve(conn)
+  }
+  req.onblocked=()=>reject(new Error('Lumoda storage is blocked'))
   req.onerror=()=>reject(req.error)
 })
 dbReady.catch(()=>toast('사진과 메모를 저장하려면 브라우저 저장 권한이 필요해요.'))
+// Some temporary WebKit stores support ArrayBuffer but reject Blob writes.
+// Keep the original bytes, type and file name. Normal stores keep native Blobs.
+async function packAttachment(value){
+  if(Array.isArray(value))return Promise.all(value.map(packAttachment))
+  if(value instanceof Blob)return {schedulerBytes:await value.arrayBuffer(),type:value.type,
+    name:value.name,lastModified:value.lastModified}
+  if(value?.file instanceof Blob)return {...value,file:await packAttachment(value.file)}
+  return value
+}
+function unpackAttachment(value){
+  if(Array.isArray(value))return value.map(unpackAttachment)
+  if(value?.schedulerBytes instanceof ArrayBuffer){
+    const {schedulerBytes,type,name,lastModified}=value
+    return name===undefined?new Blob([schedulerBytes],{type}):new File([schedulerBytes],name,{type,lastModified})
+  }
+  if(value?.file?.schedulerBytes)return {...value,file:unpackAttachment(value.file)}
+  return value
+}
+async function writeAttachment(value,write){
+  try{return await write(value)}
+  catch(error){
+    if(!['UnknownError','DataCloneError'].includes(error?.name))throw error
+    const files=Array.isArray(value)?value:[value]
+    if(!files.some(item=>item instanceof Blob||item?.file instanceof Blob))throw error
+    return write(await packAttachment(value))
+  }
+}
 async function db(store,op,...args){
   const conn=await dbReady
-  return new Promise((resolve,reject)=>{
+  const request=(...values)=>new Promise((resolve,reject)=>{
     const tx=conn.transaction(store,op.startsWith('get')?'readonly':'readwrite')
-    const req=tx.objectStore(store)[op](...args)
+    const req=tx.objectStore(store)[op](...values)
     tx.oncomplete=()=>resolve(req.result)
     tx.onabort=()=>reject(tx.error)
   })
+  if(op==='put')return writeAttachment(args[0],value=>request(value,...args.slice(1)))
+  const result=await request(...args)
+  return op==='get'||op==='getAll'?unpackAttachment(result):result
 }
 const themes=['라벤더','블루','민트','로즈','피치']
 const themeHex=['#7443cf','#2863c2','#137764','#b42c75','#b34817']
@@ -82,7 +118,7 @@ function colorInfo(hex){
   const sector=!d?0:max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d
   return {hue:Math.round((sector*60+360)%360),light:r*.213+g*.715+b*.072}
 }
-// An offline colour sample of lake.png. A file:// image can't be read back from canvas.
+// An offline colour sample of lake.webp. A file:// image can't be read back from canvas.
 const lakePalette={w:16,h:12,step:3,rgb:Uint8Array.from(atob('qprkrJvlrp3msJ/nsqHptaTruKfsuaftuKbstqXrtKPqsqDpsJ7nrp3nrZzmrJvls6PqtqXruKfsuqrsva3vwbDwxbXzyLf0x7b0xbTywbDwva3uu6vtuKjstqXrtKTqxLTyv7DwwbLxxbXyybn1zr741MT618j72Mn71MX5z8D3y7v1yrv0w7TywbLxx7jz2cr618n508T308T52Mn73c/849b959r959r95Nj939L82cv708X40cL42sv528z60sT31sf45Nf959r95dj96t798OT99Oj99On98eb97OD95tr94tX85Nf84dT81sj5u6vqxLPu3tD46t389On+9+z9+vD9/PP++/L++fD+9uz99ev+8uf+7eH+18j3yLnxo5LbwK/uxrbvwrLt39D48OT9+e/+/vf+//n+/vb/9+3+5tr50sPyy7rvuqnpq5rhZVmhinrDrZzhuKfquajpwa/t2Mf36Nr77d/739D408P1x7bxuajqs6Lln4/UeWuyVUyQXVKac2WtinvEo5LYuqnqwbDtybjxy7rzybjyxbTvuqnnmYnQdWexYFWdVkuSXFKZZlmkeWq1jHzHoJDYt6boxLPu0sL01sb2zLzzwLDtr57jkYHNdWezaFulXVGaeGu2lYXOrp3ir5/kwrLt0MDz49P78+b+9un95tf72Mn4xbXvs6PnrJzhkILNdmi0nY7apZXdsqPktabmwbLtxrfwz7/z2sr33c330sL1yLnwv7Dsuarpt6foppffoZLc'),c=>c.charCodeAt(0))}
 let palette=lakePalette, wallRequest=0
 function sampleImage(img){
@@ -292,15 +328,29 @@ function examDialog(){
     <div class="line">${button('set:2027-11-18','2028학년도') }${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`,false,true)
   sheet.focus({preventScroll:true})
 }
-function agendaDialog(){
+function agendaDialog(changedId){
   const {rows,count}=agenda(data,today)
   const percent=rows.length?Math.round(count/rows.length*100):0
-  const y=sheet.open?sheet.scrollTop:0
-  modal(menu.today,`<div class="line spread"><b>${fmt(today)}</b><span>${count} / ${rows.length} 완료 · ${percent}%</span></div>
-    <progress max="100" value="${percent}"></progress>
+  const summary=count+' / '+rows.length+' 완료 · '+percent+'%'
+  // Preserve the native scroll gesture and focus when only one checkbox changed.
+  if(changedId&&sheet.open){
+    const task=sheet.querySelector('.task[data-do="check:'+CSS.escape(changedId)+'"]')
+    if(task){
+      const checked=!!data.tasks[changedId].done
+      task.classList.toggle('checked',checked)
+      task.querySelector('.check').innerHTML=checked?icon('done',15):''
+      sheet.querySelector('.spread span').textContent=summary
+      sheet.querySelector('progress').value=percent
+      return
+    }
+  }
+  const y=sheet.querySelector('.agendaList')?.scrollTop||0
+  modal(menu.today,`<div class="line spread"><b>${fmt(today)}</b><span>${summary}</span></div>
+    <progress aria-label="일정 완료율" max="100" value="${percent}"></progress>
+    <div class="agendaList" role="region" aria-label="오늘의 일정 목록" tabindex="0">
     ${rows.map(t=>button('check:'+t.id,`<span class="check">${t.done?icon('done',15):''}</span><span>${escapeHTML(t.text)}<small>${t.origin===today?'':fmt(t.origin)+' · 이월 · '}${slotTimes(t.ids)}</small></span>`,'task '+(t.done?'checked':''))).join('')||empty('today','예정된 일정이 없어요.')}
-    ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}`,true,true)
-  sheet.scrollTop=y
+    ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}</div>`,true,true)
+  sheet.querySelector('.agendaList').scrollTop=y
 }
 function arrows(action,label){
   return `<div class="line arrows">${circle(action+':-1','back','이전 '+label)}${button(action+':0','오늘','subtle') }${circle(action+':1','next','다음 '+label)}</div>`
@@ -378,6 +428,10 @@ const gifScreens={home:'홈',calendar:'캘린더',week:'주간 일정',timer:'�
 const bundledGif='default-animation.webp'
 const defaultGif=(screen='home')=>({...initial().gif,screen,name:'기본 GIF',file:null})
 const gifSource=gif=>gif.url||bundledGif
+let gifReady
+function ensureGifs(){
+  return gifReady??=loadGif().catch(error=>{gifReady=null;throw error})
+}
 async function loadGif(){
   const stored=await db('media','get','homeGifs')
   if(stored){setPageGifs(stored);return}
@@ -425,7 +479,7 @@ function clearGifEditor(){
   gifEditor=null
 }
 async function gifDialog(){
-  await gifReady
+  await ensureGifs()
   if(gifWrite)await gifWrite
   if(page!=='settings'||!data.admin?.gif||gifPlacement)return
   clearGifEditor()
@@ -556,14 +610,14 @@ async function saveGifs(){
   const items=editor.items.map(({x,y,width,screen,name,file})=>({x,y,width,screen,name,file}))
   const submit=sheet.querySelector('[data-do=saveGif]')
   submit.disabled=true
-  gifWrite=dbReady.then(conn=>new Promise((resolve,reject)=>{
+  gifWrite=dbReady.then(conn=>writeAttachment(items,values=>new Promise((resolve,reject)=>{
     const tx=conn.transaction('media','readwrite')
     const store=tx.objectStore('media')
-    store.put(items,'homeGifs')
+    store.put(values,'homeGifs')
     store.delete('homeGif')
     tx.oncomplete=resolve
     tx.onabort=()=>reject(tx.error)
-  })).then(()=>setPageGifs(items))
+  }))).then(()=>setPageGifs(items))
   try{
     await gifWrite
     if(gifEditor===editor&&sheet.open)sheet.close()
@@ -746,9 +800,9 @@ async function act(action){
       if(data.tasks[id]){
         const done=data.tasks[id].done?null:today
         for(const k of taskSlots(data,id))data.tasks[k].done=done
-        save()
+        const saved=save()
         if(page==='calendar'||page==='week')render()
-        agendaDialog()
+        agendaDialog(saved?id:null)
       }break
     case 'month':{
       const m=date(month);m.setMonth(m.getMonth()+Number(id))
@@ -875,6 +929,7 @@ document.addEventListener('input',e=>{
 })
 function setAdminFeature(feature,enabled){
   data.admin={...initial().admin,...data.admin,[feature.key]:enabled}
+  if(feature.key==='gif'&&enabled)ensureGifs().catch(fail)
   const settingId={chat:'quickChatSetting',gif:'quickGifSetting',merry:'quickMerrySetting'}[feature.key]
   const setting=settingId&&document.getElementById(settingId)
   if(setting)setting.hidden=!enabled
@@ -995,6 +1050,15 @@ function refreshTimes(){
     if($('#live'))$('#live').textContent=fresh.content.querySelector('#live').textContent
   }
 }
+let clockTimer,scheduledStart
+function scheduleTick(){
+  clearTimeout(clockTimer)
+  scheduledStart=data.start
+  if(document.hidden)return
+  const now=Date.now()
+  const delay=data.start?1000-(now-data.start)%1000:60000-now%60000
+  clockTimer=setTimeout(()=>{tick();scheduleTick()},delay+10)
+}
 function tick(){
   if(civil!==key()||today!==studyDay(new Date(),data.late)){
     const current=report===civil
@@ -1017,18 +1081,23 @@ window.addEventListener('storage',e=>{
   if(e.key!==storageKey)return
   if(e.newValue===null){location.reload();return}
   read();loadWallpaper().catch(fail)
+  scheduleTick()
+  if(data.admin?.gif)ensureGifs().catch(fail)
   if(page==='subject'&&!findSubject())go('notes')
   if(page!=='settings')render()
   if(sheet.open&&sheet.querySelector('progress'))agendaDialog()
 })
-document.addEventListener('visibilitychange',tick)
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)tick()
+  scheduleTick()
+})
 setupBrush()
 for(const name of ['copy','contextmenu','selectstart','dragstart']){
   document.addEventListener(name,e=>{
     if(!e.target.closest?.('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=date],textarea,[contenteditable=true]'))e.preventDefault()
   })
 }
-setInterval(tick,500)
+scheduleTick()
 let introRun=0
 const splash=$('#splash')
 watchViewport()
@@ -1057,39 +1126,88 @@ function syncIntroWall(){
   const dark=region(splash.querySelector('strong').getBoundingClientRect()).light/255*.43+tint*.57<.47
   canvas.setProperty('--launch-ink',dark?'white':'#251651')
 }
-async function playIntro(){
-  const run=++introRun
-  splash.classList.remove('play','ready','paused')
-  splash.hidden=false
-  await Promise.race([readyWall,new Promise(resolve=>setTimeout(resolve,900))])
-  if(run!==introRun)return
-  syncIntroWall()
-  splash.classList.add('ready')
+function startLogo(){
   for(const path of splash.querySelectorAll('.inkLines path')){
     path.style.setProperty('--length',Math.ceil(path.getTotalLength())+'px')
   }
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(run!==introRun)return
-    splash.classList.toggle('paused',document.hidden)
-    splash.classList.add('play')
-    // Wait for visible playback, including when the tab opens in the background.
-    const exit=splash.getAnimations().find(a=>a.animationName==='exitIntro')
-    const finish=()=>{if(run===introRun){splash.hidden=true;syncStatusColor()}}
-    if(exit)exit.finished.then(finish,()=>{})
-    else setTimeout(finish,5960)
-  }))
+  splash.classList.toggle('paused',document.hidden)
+  splash.classList.add('play','ready')
 }
-document.addEventListener('visibilitychange',()=>splash.classList.toggle('paused',document.hidden))
-splash.addEventListener('click',()=>{
-  if(splash.hasAttribute('data-resetting'))return
+function hideIntro(){
   ++introRun
   splash.hidden=true
+  splash.classList.remove('loading','play','ready','paused')
+  splash.querySelector('.intro-wall').style.removeProperty('background-image')
+  for(const name of ['--intro-wall-image','--intro-edge-photo'])document.documentElement.style.removeProperty(name)
+  root.inert=false
   syncStatusColor()
+}
+// Settings replays the complete animation independently of startup.
+function playIntro(){
+  const run=++introRun
+  splash.hidden=false
+  syncIntroWall()
+  startLogo()
+  const exit=splash.getAnimations().find(a=>a.animationName==='exitIntro')
+  const finish=()=>{if(run===introRun)hideIntro()}
+  if(exit)exit.finished.then(finish,()=>{})
+  else finish()
+}
+document.addEventListener('visibilitychange',()=>splash.classList.toggle('paused',document.hidden))
+let skipLogo
+splash.addEventListener('click',()=>{
+  if(splash.hasAttribute('data-resetting'))return
+  if(skipLogo)skipLogo()
+  else hideIntro()
 })
-const readyWall=loadWallpaper().then(()=>{if(!splash.hidden)syncIntroWall()}).catch(fail)
-const gifReady=loadGif().catch(fail)
-if(data.intro)playIntro()
-else splash.hidden=true
-window.addEventListener('pageshow',e=>{if(e.persisted && data.intro && page==='home')playIntro()})
-render()
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+async function prepareWallpaper(){
+  await loadWallpaper()
+  syncIntroWall()
+  if(!wallpaper){
+    const image=new Image()
+    image.src=sourceFor(data)
+    await image.decode()
+  }
+}
+async function prepareGifs(){
+  if(!data.admin?.gif)return
+  await ensureGifs()
+  await Promise.allSettled([...root.querySelectorAll('.homeGif')].map(img=>img.decode()))
+}
+async function launchApp(){
+  const run=++introRun
+  let skip=false
+  const skipped=new Promise(resolve=>{skipLogo=()=>{skip=true;resolve()}})
+  splash.classList.add('loading')
+  root.inert=true
+  render()
+  syncIntroWall()
+  const ready=Promise.allSettled([dbReady,prepareWallpaper().catch(fail),prepareGifs().catch(fail),
+    document.fonts.ready,new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))])
+  try{
+    if(data.intro){
+      startLogo()
+      const animations=splash.getAnimations({subtree:true})
+      for(const animation of animations)animation.playbackRate=3.5
+      const logo=Promise.allSettled(animations.map(animation=>animation.finished))
+      await Promise.race([logo,skipped])
+    }
+    // Tapping can skip the drawing, never the storage and image preparation.
+    await ready
+    await nextFrame()
+    if(run!==introRun)return
+    await nextFrame()
+    if(data.intro&&!skip&&!reducedMotion()&&run===introRun){
+      const fade=splash.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out'})
+      await Promise.race([fade.finished,skipped])
+      fade.cancel()
+    }
+  }finally{
+    skipLogo=null
+    if(run===introRun)hideIntro()
+  }
+}
+launchApp()
+window.addEventListener('pageshow',e=>{if(e.persisted){tick();scheduleTick()}})
 if(location.protocol!=='file:'&&!$('meta[name="local-media"]')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(console.warn)

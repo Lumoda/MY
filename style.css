@@ -37,7 +37,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
   background:linear-gradient(155deg,color-mix(in srgb,var(--launch,#e3d9ff) 73%,white),var(--launch,#e3d9ff));
   color:var(--launch-ink,var(--ink))
 }
-.intro-wall{position:absolute;inset:0;z-index:-2;background:var(--soft) url(lake.png) center 48%/cover no-repeat;
+.intro-wall{position:absolute;inset:0;z-index:-2;background:var(--soft) url(lake.webp) center 48%/cover no-repeat;
   filter:hue-rotate(var(--rotate))}
 :root{--intro-tint:linear-gradient(160deg,color-mix(in srgb,var(--launch,#e3d9ff) 47%,transparent),color-mix(in srgb,var(--launch,#e3d9ff) 68%,transparent))}
 #splash::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--intro-tint)}
@@ -47,7 +47,9 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 .identity{display:grid;justify-items:center;gap:clamp(10px,1.8vh,16px);opacity:0}
 #splash .mark{width:min(44vw,39vh,184px);overflow:visible;--detail:white;filter:drop-shadow(0 1px 1.4px #30175052)}
 #splash strong{font:600 clamp(26px,4.3vh,36px)/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.055em;text-align:center;max-width:90vw;overflow-wrap:anywhere}
-#splash.play{animation:exitIntro .8s 5.16s ease-in-out forwards}
+#splash.play:not(.loading){animation:exitIntro .8s 5.16s ease-in-out forwards}
+#splash.loading:not(.play) :is(.identity,.launchMark){opacity:1}
+#splash.loading:not(.play) .inkLines{visibility:hidden}
 #splash.play .identity{opacity:1}
 #splash .launchMark{position:absolute;width:168%;height:112%;opacity:0;pointer-events:none}
 .inkLines{position:absolute;width:168%;height:112%;overflow:visible;stroke:currentColor;stroke-width:17}
@@ -78,7 +80,7 @@ hr{border:0;border-top:1px solid var(--border);margin:26px 0}
 #app:has(>.home),.device{container-type:size;height:100dvh;width:100%;overflow:hidden}
 .home{position:relative;height:100%;isolation:isolate;overflow:hidden;user-select:none;
   --target:clamp(48px,min(5.2cqw,7.6cqh),62px);--space:clamp(18px,3.1cqmin,36px)}
-.wall{position:absolute;inset:0;z-index:-1;background:var(--soft) url(lake.png) center 48%/cover no-repeat;filter:hue-rotate(var(--rotate))}
+.wall{position:absolute;inset:0;z-index:-1;background:var(--soft) url(lake.webp) center 48%/cover no-repeat;filter:hue-rotate(var(--rotate))}
 :is(.custom #app>.home,.previews.custom .home) .wall{background-image:var(--photo);filter:none}
 :is(.previews.custom .home,#movePhoto) .mist{display:none}
 .cropTools{justify-content:space-between;gap:4px;margin-bottom:10px}
@@ -237,6 +239,7 @@ dialog{width:min(458px,94vw);padding:26px;position:fixed;inset:var(--top,0px) 0 
 dialog::backdrop{background:hsl(var(--h) 38% 28% / .24);backdrop-filter:blur(10px)}
 body:has(dialog[open]){overflow:hidden}
 dialog header{margin-bottom:22px}
+dialog.drawer[open]{display:flex;flex-direction:column;overflow:hidden}
 dialog.drawer{
   --drawer-offset:0px;
   inset:calc(var(--top,0px) + var(--drawer-offset)) 0 auto auto;transform:none;margin:0;width:min(414px,91vw);z-index:6;
@@ -247,8 +250,23 @@ dialog.drawer{
   -webkit-backdrop-filter:none;backdrop-filter:none;touch-action:pan-y
 }
 body:has(#app>.home.horizon) dialog.drawer{
-  --drawer-offset:calc(var(--home-top) + var(--bar-height));
-  padding-top:26px;overflow-y:auto
+  --drawer-offset:calc(var(--home-top) + var(--top-bar-height));
+  padding-top:26px
+}
+.drawer>header,.drawer>.spread,.drawer>progress{flex:none}
+.agendaList{
+  flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y;scroll-padding-block:6px;padding:0 4px 8px;margin-inline:-4px
+}
+.agendaList .task>span:last-child{min-width:0;overflow-wrap:anywhere}
+.agendaList:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-height:520px){
+  body:has(#app>.home.horizon) dialog.drawer,dialog.drawer{
+    padding-top:calc(8px + max(0px,var(--home-top) - var(--drawer-offset)));padding-bottom:8px
+  }
+  dialog.drawer header{margin-bottom:4px}
+  dialog.drawer progress{margin-block:6px}
+  .drawer .empty{padding:8px 0}
 }
 body:has(.drawer[open])::after{
   content:"";position:fixed;inset:0;z-index:5;pointer-events:none;
@@ -311,7 +329,7 @@ progress::-webkit-progress-value{background:var(--accent)}
 .d2 .home,.d3 .home{--target:7.45cqw;--space:3.1cqw}
 .d2 .countdown,.d3 .countdown{min-height:6.4cqw;font-size:2.6cqw}
 /* The touch bar hugs the bottom edge; the safe area belongs to the material. */
-:root{--bar-height:56px;--symbol:24px;--safe-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bar-height:56px;--top-bar-height:48px;--symbol:24px;--safe-bottom:env(safe-area-inset-bottom,0px)}
 :root:has(#app.phone){--bar-height:54px;--symbol:clamp(21px,5.9vw,24px)}
 :root:has(#app.touch>.page){scroll-padding-bottom:calc(var(--bar-height) + var(--safe-bottom) + 12px)}
 .d0{--bar-height:4.1cqw;--symbol:1.76cqw;--safe-bottom:0px}
@@ -359,7 +377,7 @@ progress::-webkit-progress-value{background:var(--accent)}
  #app.touch .tableBox{max-height:calc(100dvh - 282px - var(--bar-height) - var(--safe-bottom))}
 }
 @media(orientation:landscape) and (max-height:480px){
- :root:has(#app.phone){--bar-height:44px;--symbol:21px}
+ :root:has(#app.phone){--bar-height:44px;--top-bar-height:44px;--symbol:21px}
 }
 .colors{margin-top:14px}
 .swatch{width:42px;height:42px;border-radius:50%;color:white;box-shadow:inset 0 3px 5px #fff9}

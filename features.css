@@ -4,7 +4,7 @@ input,textarea,[contenteditable=true], [contenteditable=true] *{-webkit-user-sel
 html:has(#app>.home),body:has(#app>.home){overflow:hidden;overscroll-behavior:none;height:100dvh}
 html:has(#app>.home:not(.horizon)){
   background-color:var(--photo-top,var(--soft));
-  background-image:var(--home-fill,url(lake.png));
+  background-image:var(--home-fill,url(lake.webp));
   background-position:var(--home-position,center);
   background-size:var(--home-size,cover);
   background-repeat:no-repeat
@@ -14,7 +14,7 @@ html:has(#app>.horizon),body:has(#app>.horizon){background:var(--home-edge,var(-
 html:has(#app>.page){background-color:var(--page-fill)}
 html:has(#splash:not([hidden])){
   background-color:color-mix(in srgb,var(--launch,#e3d9ff) 68%,var(--intro-bottom,#cdc2ef));
-  background-image:var(--intro-tint),var(--intro-wall-image,url(lake.png));
+  background-image:var(--intro-tint),var(--intro-wall-image,url(lake.webp));
   background-position:0 0,var(--intro-wall-position,center);
   background-size:100% 100%,var(--intro-wall-size,cover);
   background-repeat:no-repeat
@@ -81,7 +81,7 @@ body.pageScrolled:not(:has(#splash:not([hidden]),#sheet[open],#app>.home)) #scro
 }
 #app>.home>.mist::before{
   content:"";position:absolute;inset:0;
-  background:var(--home-fill,url(lake.png)) var(--home-position,center)/var(--home-size,cover) no-repeat;
+  background:var(--home-fill,url(lake.webp)) var(--home-position,center)/var(--home-size,cover) no-repeat;
   filter:blur(3px)
 }
 body:has(#backdrop.lake.homeWall) #app>.home>.mist::before{filter:blur(3px) hue-rotate(var(--rotate))}
@@ -149,20 +149,31 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 }
 /* LUNE uses the same photo frame in the editor and the live screen. */
 #backdrop.horizonWall,#app>.home.horizon>.mist,#app>.home.horizon>.wall,.device .home.horizon>.wall{
-  top:calc(var(--home-top) + var(--bar-height));
+  top:calc(var(--home-top) + var(--top-bar-height));
   bottom:0
 }
 .homeBar{
   position:absolute;inset:0 0 auto;z-index:2;display:flex;align-items:center;
+  isolation:isolate;overflow:hidden;
   background:var(--home-edge,var(--soft));color:var(--home-ink,var(--ink));
   padding:var(--home-top) max(1.2%,env(safe-area-inset-right)) 0 max(1.2%,env(safe-area-inset-left))
 }
+/* Reflect the photo edge inside the bar. The controls and wallpaper stay sharp. */
+.homeBar::before{
+  content:"";position:absolute;inset:auto 0 0;height:var(--top-bar-height);
+  z-index:-1;pointer-events:none;transform:scaleY(-1);
+  background:var(--home-fill) var(--home-position)/var(--home-size) no-repeat;
+  filter:blur(calc(var(--top-bar-height)*.3)) hue-rotate(var(--bar-rotation,0deg));
+  -webkit-mask-image:linear-gradient(#000b,transparent);
+  mask-image:linear-gradient(#000b,transparent)
+}
+body:has(#backdrop.lake.homeWall) #app>.home>.homeBar,.device .wall.lake~.homeBar{--bar-rotation:var(--rotate)}
 .homeBar .countdown{
-  position:static;margin-right:auto;height:var(--bar-height);min-height:0;
+  position:static;margin-right:auto;height:var(--top-bar-height);min-height:0;
   padding-inline:calc(var(--bar-height)*.32);font-weight:650;letter-spacing:-.025em
 }
 .homeBar .launch{
-  width:calc(var(--bar-height)*1.18);height:var(--bar-height);margin:0;opacity:.88;border-radius:0
+  width:calc(var(--bar-height)*1.18);height:var(--top-bar-height);margin:0;opacity:.88;border-radius:0
 }
 .homeBar .launch:last-child::before{content:none}
 .homeBar .launch svg{width:var(--symbol);height:var(--symbol);stroke-width:1.95}
@@ -295,7 +306,7 @@ details[open]>summary .disclosureArrow{transform:rotate(90deg)}
 #gifEditor select{display:block;width:100%;margin-top:8px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--button);color:var(--ink);font:inherit}
 .gifLayer{position:fixed;inset:0;overflow:hidden;z-index:1;pointer-events:none}
 .horizon .gifLayer{
-  top:calc(var(--home-top) + var(--bar-height));bottom:calc(var(--safe-bottom) + var(--bar-height))
+  top:calc(var(--home-top) + var(--top-bar-height));bottom:calc(var(--safe-bottom) + var(--bar-height))
 }
 .horizon .gifPlacementBar{bottom:12px}
 body:has(.gifLayer.placing){overflow:hidden}
@@ -322,7 +333,7 @@ body:has(.gifLayer.placing){overflow:hidden}
   inset:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
     calc(var(--bar-height) + var(--safe-bottom) + 12px) max(12px,env(safe-area-inset-left))
 }
-.home.horizon .todoArea{top:calc(var(--home-top) + var(--bar-height) + 12px)}
+.home.horizon .todoArea{top:calc(var(--home-top) + var(--top-bar-height) + 12px)}
 .home:has(#controlDeck:not([hidden])) .todoArea{z-index:0}
 .home:has(#controlDeck.open) #homeTodo{pointer-events:none}
 #homeTodo{
