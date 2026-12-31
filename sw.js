@@ -1,7 +1,7 @@
 importScripts('release.js')
 const cacheName='lumoda-'+schedulerRelease
 const merryAudio='merry-final-confession.m4a'
-const shell=['./','index.html','release.js','app.js','player.js','player.css','model.js','style.css','planner.js','appearance.js','developer-mode.js','features.css','manifest.webmanifest','icon.png','apple-touch-icon.png','icon-192.png','icon-1024.png','lake.webp','night.jpg','night@2x.webp','default-animation.webp',merryAudio,'merry-final-confession.webp']
+const shell=['./','index.html','release.js','app.js','player.js','player.css','model.js','style.css','planner.js','appearance.js','developer-mode.js','features.css','glass.css','manifest.webmanifest','icon.png','apple-touch-icon.png','icon-192.png','icon-1024.png','lake.webp','night.jpg','night@2x.webp','default-animation.webp',merryAudio,'merry-final-confession.webp']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(shell)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n.startsWith('lumoda-')&&n!==cacheName).map(n=>caches.delete(n)))).then(()=>self.clients.claim())))
 const resources=new Set(shell.map(path=>new URL(path,self.registration.scope).href))

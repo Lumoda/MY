@@ -123,12 +123,25 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
 .nightMode dialog.drawer{background:#201e27;-webkit-backdrop-filter:none;backdrop-filter:none}
 #examForm{grid-template-columns:minmax(0,1fr)}
 #examForm label{min-width:0}
-#examForm input[type=date]{
-  -webkit-appearance:none;appearance:none;
-  box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;
-  min-block-size:54px;margin-inline:0;text-align:center
+#examForm .examYears{flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#examForm .examYears .pill{flex:0 0 8em}
+#examForm #target,#settingsDate{
+  -webkit-appearance:none;appearance:none;position:relative;
+  box-sizing:border-box;max-inline-size:100%;min-inline-size:0;
+  padding:0 10px;text-align:center;font-variant-numeric:tabular-nums
 }
-#examForm input[type=date]::-webkit-date-and-time-value{margin:0;text-align:center}
+#examForm #target{inline-size:100%;block-size:54px}
+#settingsDate{inline-size:min(180px,62%);block-size:48px;margin:0}
+/* Center the date itself, independently of the browser's picker button. */
+:is(#target,#settingsDate)::-webkit-date-and-time-value{
+  display:flex;justify-content:center;align-items:center;margin:0;text-align:center
+}
+:is(#target,#settingsDate)::-webkit-datetime-edit{
+  flex:none;margin-inline:auto;padding:0;text-align:center
+}
+:is(#target,#settingsDate)::-webkit-calendar-picker-indicator{
+  position:absolute;inset-inline-end:6px;margin:0
+}
 #sheet:has(#examForm):focus{outline:none}
 #sheet.drawer:focus{outline:none}
 .nightMode body:has(.drawer[open])::after{background:rgba(0,0,0,.35)}
@@ -158,11 +171,11 @@ body:has(#splash:not([hidden])) #app .tabs{visibility:hidden}
   background:var(--home-edge,var(--soft));color:var(--home-ink,var(--ink));
   padding:var(--home-top) max(1.2%,env(safe-area-inset-right)) 0 max(1.2%,env(safe-area-inset-left))
 }
-/* Reflect the photo edge inside the bar. The controls and wallpaper stay sharp. */
+/* Reflect the same top 1/16 of the source photo regardless of viewport crop. */
 .homeBar::before{
   content:"";position:absolute;inset:auto 0 0;height:var(--top-bar-height);
   z-index:-1;pointer-events:none;transform:scaleY(-1);
-  background:var(--home-fill) var(--home-position)/var(--home-size) no-repeat;
+  background:var(--home-fill) center top/100% 1600% no-repeat;
   filter:blur(calc(var(--top-bar-height)*.3)) hue-rotate(var(--bar-rotation,0deg));
   -webkit-mask-image:linear-gradient(#000b,transparent);
   mask-image:linear-gradient(#000b,transparent)

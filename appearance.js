@@ -54,14 +54,18 @@ function topColor(frame,colors,ratio,crop){
   return colors===lakePalette && CSS.supports('color','hsl(from red h s l)')?
     'hsl(from '+color+' calc(h + var(--h) - 260) s l)':color
 }
-// Only the home bars use this palette. Work on the existing thumbnail, clipped
-// to the visible photo so that hidden margins and letterboxing cannot win.
+// LUNE omits the frame to sample the same thumbnail in both orientations.
+// AURA follows the visible crop.
 function wallpaperAccent(frame,colors,ratio,crop){
-  const photo=photoRect(frame,ratio,crop)
   const {w,h,step,rgb}=colors
-  const left=Math.max(0,-photo.x*w/photo.width),top=Math.max(0,-photo.y*h/photo.height)
-  const right=Math.min(w,(frame.width-photo.x)*w/photo.width)
-  const bottom=Math.min(h,(frame.height-photo.y)*h/photo.height)
+  let left=0,top=0,right=w,bottom=h
+  if(frame){
+    const photo=photoRect(frame,ratio,crop)
+    left=Math.max(0,-photo.x*w/photo.width)
+    top=Math.max(0,-photo.y*h/photo.height)
+    right=Math.min(w,(frame.width-photo.x)*w/photo.width)
+    bottom=Math.min(h,(frame.height-photo.y)*h/photo.height)
+  }
   if(right<=left||bottom<=top)return null
   const groups=[]
   // Bound the work during a continuous pan or pinch. Muted pixels still count,
@@ -188,7 +192,7 @@ function positionHome(){
   const frame=back.getBoundingClientRect()
   const rootStyle=document.documentElement.style
   if(isHome&&frame.width&&frame.height){
-    homeColors(rootStyle,frame,colors,ratio,crop)
+    homeColors(rootStyle,config.homeModel==='horizon'?null:frame,colors,ratio,crop)
     if(config.homeModel!=='horizon')rootStyle.setProperty('--photo-top',topColor(frame,colors,ratio,crop))
   }
   if(shared&&frame.width&&frame.height){
@@ -396,12 +400,13 @@ function settings(){
     <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
     <div class="cropAction">${button('adjustCurrent','사진 위치 조정','subtle')}</div>
     ${toggleRow('allPages','모든 화면에 배경 적용',data.allPages)}
+    ${toggleRow('glassMode','Glass Mode',data.glassMode)}
     <hr><div class="palettes">${colorPicker('color','테마 색상',themeHex,data.customColor)}${colorPicker('introColor','시작 화면 배경',introHex,data.launchColor)}</div>
     ${toggleRow('dark','다크 모드',data.dark)}
     <div class="line center">${button('storeTheme','테마 저장하기')+button('themes','테마 불러오기')}</div>
     <hr><label class="titleField">시작 화면 이름<input id="appTitle" type="text" maxlength="28" value="${escapeHTML(data.title||appName)}" placeholder="L.Scheduler"></label>
     <div class="line spread switch"><label for="intro">시작 애니메이션</label><div class="line">${button('replay',icon('play',14)+'미리보기','subtle')}<input type="checkbox" id="intro" ${data.intro?'checked':''}></div></div>
-    <hr><div class="line spread"><b>수능 시험일</b><input type="date" id="settingsDate" min="2000-01-01" max="2099-12-31" value="${data.exam}"></div>
+    <hr><div class="line spread"><b id="settingsDateLabel">수능 시험일</b><input type="date" id="settingsDate" aria-labelledby="settingsDateLabel" min="2000-01-01" max="2099-12-31" value="${data.exam}"></div>
     ${toggleRow('late','자정 이후 일정 <small id="cutoff"></small>',data.late)}
     <details class="quickSettings"><summary>간편 모드 설정 <span class="disclosureArrow" aria-hidden="true">▸</span></summary>
       ${Object.entries(quickNames).map(([k,name])=>toggleRow('quick-'+k,name,draft.controls[k]??true)).join('')}
@@ -482,12 +487,9 @@ function paintPreview(box,crop,editIndex){
   if(!wall)return
   const rect=paintWallpaper(wall,draft,draft.wall,crop,frame)
   const home=wall.parentElement
-  if(home.classList.contains('horizon')){
-    home.style.setProperty('--home-fill',wall.style.backgroundImage)
-    home.style.setProperty('--home-position',wall.style.backgroundPosition)
-    home.style.setProperty('--home-size',wall.style.backgroundSize)
-  }
-  homeColors(home.style,{...frame,left:0,top:0},draft.palette,draft.ratio,crop)
+  const lune=home.classList.contains('horizon')
+  if(lune)home.style.setProperty('--home-fill',wall.style.backgroundImage)
+  homeColors(home.style,lune?null:frame,draft.palette,draft.ratio,crop)
   adaptGlass(home,draft.palette,draft.ratio,crop)
   return rect
 }
@@ -506,12 +508,12 @@ document.addEventListener('change',e=>{
   if(!draft)return
   const {id,checked}=e.target
   if(id.startsWith('quick-')){draft.controls[id.slice(6)]=checked;preview()}
-  if(id==='dark'||id==='allPages'){draft[id]=checked;preview()}
+  if(id==='dark'||id==='allPages'||id==='glassMode'){draft[id]=checked;preview()}
   if(id==='late')updateCutoff()
 })
 function appearance(config){
-  const {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode,homeModel}=config
-  return {theme,customColor,launchColor,dark,allPages,crops,ratio,bg,deviceMode,homeModel}
+  const {theme,customColor,launchColor,dark,allPages,glassMode,crops,ratio,bg,deviceMode,homeModel}=config
+  return {theme,customColor,launchColor,dark,allPages,glassMode,crops,ratio,bg,deviceMode,homeModel}
 }
 function chooseWallpaper(bg){
   if(draft.file)URL.revokeObjectURL(draft.wall)
@@ -726,7 +728,7 @@ async function loadTheme(id){
   if(!saved||!draft)return
   if(draft.file)URL.revokeObjectURL(draft.wall)
   const file=saved.file
-  Object.assign(draft,{homeModel:'aura'},saved.settings,{photo:!!file,file,wall:file?URL.createObjectURL(file):''})
+  Object.assign(draft,{homeModel:'aura',glassMode:false},saved.settings,{photo:!!file,file,wall:file?URL.createObjectURL(file):''})
   if(file){
     const img=new Image()
     img.src=draft.wall
@@ -736,6 +738,7 @@ async function loadTheme(id){
   }else Object.assign(draft,stock(draft))
   $('#dark').checked=draft.dark
   $('#allPages').checked=draft.allPages
+  $('#glassMode').checked=draft.glassMode
   sheet.close();clearUrls();preview();toast('설정을 저장하면 적용돼요.')
 }
 async function resetApp(){

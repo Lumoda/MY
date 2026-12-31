@@ -394,7 +394,6 @@ progress::-webkit-progress-value{background:var(--accent)}
 .swatch[aria-pressed=false] svg{opacity:0}
 .swatch[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:3px}
 .shade0{background:#b39af8}.shade1{background:#85b8f7}.shade2{background:#63cfb5}.shade3{background:#ed92ca}.shade4{background:#f3b598}
-#settingsDate{width:auto;margin:0}
 .switch{margin:26px 0;color:var(--ink);font-size:16px}
 .switch input{width:24px;height:24px;accent-color:var(--accent);margin:0}
 #toast:not(:empty){position:fixed;inset:auto auto calc(var(--bar-height) + var(--safe-bottom) + 12px) 50%;margin:0;border:none;translate:-50% 0;background:var(--ink);color:white;padding:12px 20px;border-radius:24px;z-index:4;max-width:90vw;width:max-content;pointer-events:none}

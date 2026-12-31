@@ -27,7 +27,11 @@ const paths={
   play:'<path d="M6 4v16l14-8z" fill="currentColor"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/>',
   needle:'<path d="M12 0C11.4 6 10.9 9.8 9.6 12c1.3 2.2 1.8 6 2.4 12 .6-6 1.1-9.8 2.4-12C13.1 9.8 12.6 6 12 0Z" fill="currentColor" stroke="none"/>'
 }
-const icon=(name,size=22)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
+function icon(name,size=22){
+  const shine=document.documentElement.classList.contains('glassMode')&&size>=16
+    ?`<g class="gleam" transform="translate(0 -.48)">${paths[name]}</g>`:''
+  return `<svg class="glyph" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${paths[name]}${shine}</svg>`
+}
 const button=(action,label,cls='pill',aria='')=>`<button type="button" data-do="${action}" class="${cls}" ${aria?'aria-label="'+aria+'" title="'+aria+'"':''}>${label}</button>`
 const circle=(action,name,label)=>button(action,icon(name),'circle glass',label)
 const empty=(name,txt,action='',label='')=>`<div class="empty">${icon(name,42)}<p>${txt}</p>${action?button(action,label):''}</div>`
@@ -190,6 +194,7 @@ function theme(config){
   $('#splash strong').textContent=config.title?.trim()||appName
   document.title=appName
   document.documentElement.classList.toggle('nightMode',!!config.dark)
+  document.documentElement.classList.toggle('glassMode',!!config.glassMode)
 }
 
 function modal(title,html,drawer=false,focusDialog=false){
@@ -338,7 +343,7 @@ function home(config=homeConfig(),preview=false,model=config.homeModel){
 }
 function examDialog(){
   modal('수능 D-Day',`<form id="examForm"><label>수능 시험일<input required type="date" id="target" min="2000-01-01" max="2099-12-31" value="${data.exam}"></label>
-    <div class="line">${button('set:2027-11-18','2028학년도') }${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`,false,true)
+    <div class="line center examYears">${button('set:2027-11-18','2028학년도')}${button('set:2028-11-16','2029학년도')}</div><button class="primary">저장</button></form>`,false,true)
   sheet.focus({preventScroll:true})
 }
 function agendaDialog(changedId){
@@ -907,16 +912,42 @@ async function act(action){
     }
   }
 }
+// A touch on the rail can be cancelled by a scroll or an iPad app switch.
+let pressedLaunch
+function releaseLaunch(e){
+  if(!pressedLaunch||e.pointerId!=null&&e.pointerId!==pressedLaunch.id)return
+  pressedLaunch.button.classList.remove('touching')
+  pressedLaunch=null
+}
+window.addEventListener('pointerup',releaseLaunch,true)
+window.addEventListener('pointercancel',releaseLaunch,true)
+window.addEventListener('blur',releaseLaunch)
+document.addEventListener('pointerdown',e=>{
+  if(!document.documentElement.classList.contains('glassMode'))return
+  const target=e.target.closest('button,.upload')
+  if(!target)return
+  if(target.classList.contains('launch')){
+    if(e.pointerType==='touch'&&e.isPrimary&&!target.disabled){
+      pressedLaunch?.button.classList.remove('touching')
+      pressedLaunch={button:target,id:e.pointerId}
+      target.classList.add('touching')
+    }
+    return
+  }
+  const box=target.getBoundingClientRect()
+  target.style.setProperty('--touch-x',(e.clientX-box.left)+'px')
+  target.style.setProperty('--touch-y',(e.clientY-box.top)+'px')
+},{passive:true})
 root.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch')return
-  const glass=e.target.closest('.rail,.countdown,.arrows')
+  const glass=e.target.closest('.rail,.countdown,.arrows,.glassMode .page>header')
   if(!glass)return
   const rect=glass.getBoundingClientRect()
   glass.style.setProperty('--lx',(e.clientX-rect.left)+'px')
   glass.style.setProperty('--ly',(e.clientY-rect.top)+'px')
 })
 root.addEventListener('pointerout',e=>{
-  const glass=e.target.closest('.rail,.countdown,.arrows')
+  const glass=e.target.closest('.rail,.countdown,.arrows,.glassMode .page>header')
   if(glass && !glass.contains(e.relatedTarget))glass.style.removeProperty('--lx')
 })
 document.addEventListener('click',e=>{
