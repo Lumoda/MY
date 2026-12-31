@@ -128,10 +128,22 @@ function extendPhoto(target,name,layer,rect){
   const {x,y,width,height}=rect
   target.setProperty(name,`var(--soft) ${layer.style.backgroundImage} ${x}px ${y*4}px / ${width}px ${height*4}px no-repeat`)
 }
-function syncStatusColor(){
+function syncStatusColor(refresh=false){
   const meta=$('meta[name="theme-color"]')
   const color=getComputedStyle($('#iosEdge')).backgroundColor
-  if(meta.content!==color)meta.content=color
+  if(meta.content===color)return
+  if(refresh){
+    // Give WebKit a fresh theme hint without navigating or moving the viewport.
+    const next=meta.cloneNode()
+    next.content=color
+    meta.replaceWith(next)
+  }else meta.content=color
+}
+let loadedWall
+function wallSignature(config){
+  const source=config.photo?'photo':backgroundChoice(config)
+  const tint=source==='lake'?(config.customColor||config.theme):null
+  return JSON.stringify([source,tint,config.deviceMode??'auto',screens.map((_,i)=>cropFor(config,i))])
 }
 async function loadWallpaper(){
   const request=++wallRequest
@@ -149,6 +161,7 @@ async function loadWallpaper(){
   }
   const previous=wallpaper
   wallpaper=next;palette=colors;data.ratio=ratio
+  loadedWall=wallSignature(data)
   document.body.classList.toggle('custom',!!wallpaper)
   positionHome()
   if(previous)URL.revokeObjectURL(previous)
@@ -157,7 +170,7 @@ async function loadWallpaper(){
 function homeConfig(){
   return gifPlacement&&page==='home'?draft:data
 }
-function positionHome(){
+function positionHome(refreshStatus=false){
   const screen=screenIndex()
   root.classList.add('touch')
   root.classList.toggle('phone',screen===1)
@@ -188,7 +201,7 @@ function positionHome(){
     rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
     extendPhoto(rootStyle,'--edge-photo',back,rect)
   }
-  syncStatusColor()
+  syncStatusColor(refreshStatus===true)
   if(!isHome){
     const bar=$('#app>nav.tabs')
     if(!bar)root.insertAdjacentHTML('beforeend',navigation(page))

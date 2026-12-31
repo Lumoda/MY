@@ -269,6 +269,7 @@ sheet.addEventListener('cancel',e=>{
 })
 function go(to,arg){
   if(gifPlacement)return
+  const crossingHome=(page==='home')!==(to==='home')
   if(sheet.open)sheet.close()
   if(page==='settings' && draft){
     if(draft.file)URL.revokeObjectURL(draft.wall)
@@ -284,7 +285,7 @@ function go(to,arg){
   if(to==='stats')report=arg||civil
   if(to==='subject')subjectId=arg
   page=to
-  render()
+  render(crossingHome)
   window.scrollTo(0,0)
   document.body.classList.remove('pageScrolled')
 }
@@ -349,7 +350,7 @@ function agendaDialog(changedId){
     <progress aria-label="일정 완료율" max="100" value="${percent}"></progress>
     <div class="agendaList" role="region" aria-label="오늘의 일정 목록" tabindex="0">
     ${rows.map(t=>button('check:'+t.id,`<span class="check">${t.done?icon('done',15):''}</span><span>${escapeHTML(t.text)}<small>${t.origin===today?'':fmt(t.origin)+' · 이월 · '}${slotTimes(t.ids)}</small></span>`,'task '+(t.done?'checked':''))).join('')||empty('today','예정된 일정이 없어요.')}
-    ${button('week:'+today,icon('calendar',18)+'주간 일정 편집','primary full')}</div>`,true,true)
+    ${button('week:'+today,icon('calendar',19)+'<span>주간 일정 편집</span>'+icon('next',16),'agendaEdit')}</div>`,true,true)
   sheet.querySelector('.agendaList').scrollTop=y
 }
 function arrows(action,label){
@@ -760,11 +761,11 @@ function preview(){
   stylePreviews()
 }
 
-function render(){
+function render(refreshStatus=false){
   const top=$('.tableBox tbody')?.scrollTop
   clearUrls();theme(homeConfig())
   root.innerHTML=({home,calendar,week,timer,stats,notes,subject,settings})[page]()
-  positionHome()
+  positionHome(refreshStatus===true)
   if(page==='settings')preview()
   if(page==='subject')showNotes().catch(fail)
   if(page==='week'&&top!=null) $('.tableBox tbody').scrollTop=top
@@ -875,17 +876,23 @@ async function act(action){
         selectGifScreen(gifEditor.screen)
       }break
     case 'saveGif':await saveGifs();break
-    case 'apply':
+    case 'apply':{
       if(!$('#settingsDate').value||!$('#settingsDate').checkValidity())return toast('수능 시험일을 확인해 주세요.')
+      const newWall=!!draft.file||wallSignature(draft)!==loadedWall
       if(draft.file)await db('media','put',draft.file,'wall')
       else if(!draft.wall && data.photo)await db('media','delete','wall')
       Object.assign(data,appearance(draft),{exam:draft.exam,title:draft.title?.trim()||appName,photo:!!draft.wall,
         controls:draft.controls,late:$('#late').checked,intro:$('#intro').checked})
       today=studyDay(new Date(),data.late)
       if(save()){
-        await loadWallpaper()
+        if(newWall){
+          root.inert=true
+          location.reload()
+          return
+        }
         await act('home');toast('설정을 저장했어요.')
       }break
+    }
   }
 }
 root.addEventListener('pointermove',e=>{
@@ -1186,20 +1193,18 @@ async function launchApp(){
   const ready=Promise.allSettled([dbReady,prepareWallpaper().catch(fail),prepareGifs().catch(fail),
     document.fonts.ready,new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))])
   try{
-    if(data.intro){
-      startLogo()
-      const animations=splash.getAnimations({subtree:true})
-      for(const animation of animations)animation.playbackRate=3.5
-      const logo=Promise.allSettled(animations.map(animation=>animation.finished))
-      await Promise.race([logo,skipped])
-    }
-    // Tapping can skip the drawing, never the storage and image preparation.
+    if(data.intro)startLogo()
+    // Keep the original 5.16s drawing and 0.8s fade. Slow loads hold the final frame.
+    const fadeEnabled=data.intro&&!reducedMotion()
+    const hold=splash.animate([{opacity:1},{opacity:1}],fadeEnabled?5160:5960)
+    await Promise.race([hold.finished,skipped])
+    hold.cancel()
     await ready
     await nextFrame()
     if(run!==introRun)return
     await nextFrame()
-    if(data.intro&&!skip&&!reducedMotion()&&run===introRun){
-      const fade=splash.animate([{opacity:1},{opacity:0}],{duration:180,easing:'ease-out'})
+    if(fadeEnabled&&!skip&&run===introRun){
+      const fade=splash.animate([{opacity:1},{opacity:0}],{duration:800,easing:'ease-in-out'})
       await Promise.race([fade.finished,skipped])
       fade.cancel()
     }
