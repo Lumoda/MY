@@ -397,8 +397,7 @@ function settings(){
   return frame('설정',`<section class="glass panel prefs">
     <h2>홈 화면 미리보기</h2>
     <div class="previews"><div class="currentDevice"><div class="device" inert></div><small></small>${button('adjustCurrent','','coverBtn','사진 위치 조정 열기')}</div></div>
-    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
-    <div class="cropAction">${button('adjustCurrent','사진 위치 조정','subtle')}</div>
+    <div class="wallActions"><label class="pill upload">배경 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
     ${toggleRow('allPages','모든 화면에 배경 적용',data.allPages)}
     ${toggleRow('glassMode','Liquid Glass Mode',data.glassMode)}
     <hr><div class="palettes">${colorPicker('color','테마 색상',themeHex,data.customColor)}${colorPicker('introColor','시작 화면 배경',introHex,data.launchColor)}</div>
@@ -416,7 +415,7 @@ function settings(){
     </details>
     <hr><div class="line spread storage"><small>기록과 사진은 이 기기의 현재 브라우저에 저장됩니다.</small>${button('resetData','기록 초기화','subtle danger')}</div>
     <section class="calendarTransfer">
-      <h3>캘린더 일정</h3>
+      <h3>학습 기록 백업</h3>
       <div class="line">${button('exportPlan','내보내기','pill')}${button('importPlan','가져오기','pill')}</div>
       <input hidden type="file" id="planFile" accept=".json,application/json">
     </section>

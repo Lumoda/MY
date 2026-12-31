@@ -320,9 +320,19 @@ function planAction(what,id){
 }
 
 async function exportPlan(){
-  const {tasks,locked,special,late}=data
-  const file=new File([JSON.stringify({format:'L.Scheduler/calendar/1',tasks,locked,special,late})],
-    'L.Scheduler-calendar-'+key()+'.json',{type:'application/json'})
+  const {tasks,locked,special,late,sessions,subjects}=data
+  const notes=await Promise.all((await db('notes','getAll')).map(async note=>{
+    if(!note.file)return note
+    const encoded=await new Promise((resolve,reject)=>{
+      const reader=new FileReader()
+      reader.onload=()=>resolve(reader.result.split(',')[1])
+      reader.onerror=()=>reject(reader.error)
+      reader.readAsDataURL(note.file)
+    })
+    return {...note,file:{encoded,type:note.file.type,name:note.file.name}}
+  }))
+  const file=new File([JSON.stringify({format:'L.Scheduler/backup/1',tasks,locked,special,late,sessions,subjects,notes})],
+    'L.Scheduler-backup-'+key()+'.json',{type:'application/json'})
   if(navigator.canShare?.({files:[file]})){
     try{await navigator.share({files:[file]});return}
     catch(error){if(error.name==='AbortError')return}
@@ -336,7 +346,7 @@ function calendarSnapshot(value){
   const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&key(date(s))===s
   const validSlot=s=>validDay(s.slice(0,10))&&/^-(?:[7-9]|1\d|2[0-5])$/.test(s.slice(10))
   const entries=obj=>{check(obj&&typeof obj==='object'&&!Array.isArray(obj));return Object.entries(obj)}
-  check(value.format==='L.Scheduler/calendar/1'&&typeof value.late==='boolean')
+  check(['L.Scheduler/calendar/1','L.Scheduler/backup/1'].includes(value?.format)&&typeof value.late==='boolean')
   const result={tasks:{},locked:{},special:{},late:value.late}
   for(const [id,t] of entries(value.tasks)){
     check(validSlot(id)&&t&&typeof t.text==='string'&&t.text.length<=100&&(t.done==null||validDay(t.done))&&(t.group==null||typeof t.group==='string'))
@@ -352,10 +362,78 @@ function calendarSnapshot(value){
   return result
 }
 async function importPlan(file){
+  let snapshot,notes
   try{
-    const snapshot=calendarSnapshot(JSON.parse(await file.text()))
-    if(!confirm('이 기기의 캘린더 일정을 파일의 일정으로 교체할까요?'))return
-    Object.assign(data,snapshot)
-    if(save()){today=studyDay(new Date(),data.late);render();toast('캘린더 일정을 가져왔어요.')}
-  }catch{toast('L.Scheduler에서 내보낸 캘린더 파일을 선택해 주세요.')}
+    const value=JSON.parse(await file.text())
+    snapshot=calendarSnapshot(value)
+    if(value.format==='L.Scheduler/backup/1')notes=backupNotes(value,snapshot)
+  }catch{toast('유효한 L.Scheduler 백업 또는 캘린더 파일을 선택해 주세요.');return}
+  if(!confirm(notes?'이 기기의 일정, 공부 시간, 오답노트를 백업 내용으로 교체할까요?':'이 기기의 캘린더 일정을 파일의 일정으로 교체할까요?'))return
+  try{
+    if(notes)await restoreBackup(snapshot,notes)
+    else{
+      Object.assign(data,snapshot)
+      if(!save())return
+    }
+    today=studyDay(new Date(),data.late)
+    render()
+    toast(notes?'학습 기록을 모두 저장했어요.':'캘린더 일정을 가져왔어요.')
+  }catch{toast('백업을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.')}
+}
+
+function backupNotes(value,snapshot){
+  const check=valid=>{if(!valid)throw Error('backup')}
+  const id=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(s)
+  const time=n=>Number.isSafeInteger(n)&&n>=0&&n<=8640000000000000
+  check([value.sessions,value.subjects,value.notes].every(Array.isArray))
+  const subjects=new Set(),notes=new Set()
+  snapshot.sessions=value.sessions.map(({start,end})=>{
+    check(time(start)&&time(end)&&end>=start)
+    return {start,end}
+  })
+  snapshot.subjects=value.subjects.map(({id:key,name})=>{
+    check(id(key)&&!subjects.has(key)&&typeof name==='string'&&name.length<=24)
+    subjects.add(key)
+    return {id:key,name}
+  })
+  return value.notes.map(({id:key,subject,text,updated,file})=>{
+    check(id(key)&&!notes.has(key)&&subjects.has(subject)&&typeof text==='string'&&time(updated))
+    notes.add(key)
+    let photo=null
+    if(file){
+      check(typeof file.encoded==='string'&&typeof file.type==='string'&&(file.type===''||file.type.startsWith('image/')))
+      const bytes=Uint8Array.from(atob(file.encoded),char=>char.charCodeAt(0))
+      photo={schedulerBytes:bytes.buffer,type:file.type,name:typeof file.name==='string'?file.name:undefined}
+    }
+    return {id:key,subject,text,updated,file:photo}
+  })
+}
+
+async function restoreBackup(snapshot,notes){
+  const conn=await dbReady
+  await new Promise((resolve,reject)=>{
+    const tx=conn.transaction('notes','readwrite')
+    const store=tx.objectStore('notes')
+    let previous,next,written=false
+    tx.onabort=()=>{
+      if(written){
+        if(previous===null)localStorage.removeItem(storageKey)
+        else localStorage.setItem(storageKey,previous)
+      }
+      reject(tx.error)
+    }
+    tx.oncomplete=()=>{data=next;resolve()}
+    store.clear()
+    for(const note of notes)store.put(note)
+    // Check the note writes before updating localStorage. A storage error
+    // aborts the pending notes transaction and leaves the previous notes intact.
+    store.count().onsuccess=()=>{
+      try{
+        next={...data,...snapshot}
+        previous=localStorage.getItem(storageKey)
+        localStorage.setItem(storageKey,JSON.stringify(next))
+        written=true
+      }catch{tx.abort()}
+    }
+  })
 }

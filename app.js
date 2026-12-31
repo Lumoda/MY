@@ -293,7 +293,8 @@ function go(to,arg,settingsSaved=false){
   window.scrollTo(0,0)
   document.body.classList.remove('pageScrolled')
   const color=$('meta[name="theme-color"]').content
-  if(crossingHome&&color!==oldColor&&refreshRoute(color,settingsSaved))return
+  // Keep the authenticated developer panel in this document, never in storage.
+  if(crossingHome&&!liveDeveloper&&color!==oldColor&&refreshRoute(color,settingsSaved))return
   if(settingsSaved)toast('설정을 저장했어요.')
 }
 function refreshRoute(color,settingsSaved=false){
@@ -913,11 +914,12 @@ async function act(action){
         controls:draft.controls,late:$('#late').checked,intro:$('#intro').checked})
       today=studyDay(new Date(),data.late)
       if(save()){
-        if(newWall){
+        if(newWall&&!liveDeveloper){
           root.inert=true
           location.reload()
           return
         }
+        if(newWall)await loadWallpaper(true)
         go('home',null,true)
       }break
     }

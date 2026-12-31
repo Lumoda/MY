@@ -484,9 +484,8 @@ thead th,tfoot td,tfoot th{background:hsl(var(--h) 38% 97%)}
   .switch input:checked{background-color:var(--accent)}
 }
 .previews>div{position:relative}
-.coverBtn,.cropAction{display:none}
+.coverBtn{display:none}
 .custom.previews .coverBtn{display:block;position:absolute;inset:0;width:100%;border-radius:10px}
-.custom.previews~.cropAction{display:flex;justify-content:center;margin:10px 0 -12px}
 .segments{display:flex;border-radius:100px;background:hsl(var(--h) 15% 94%);padding:3px}
 .segments button{flex:1;font-size:14px;font-weight:550;border-radius:100px;min-height:40px}
 .segments button.chosen{background:white;box-shadow:0 1px 5px #20103024}

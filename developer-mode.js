@@ -84,6 +84,14 @@ function openDeveloperMode(trigger,authorized=()=>trigger.isConnected&&trigger.c
   const [folderButton,importField,fileList,createForm,pathField,editor,saveButton,previewButton,close,preview,status]=
     ['devFolder','devImport','devFiles','devCreate','devPath','devSource','devSave','devPreview','devClose','devPreviewPane','devStatus'].map(find)
   let directory=null,files=new Map(),source=null,busy=false
+  // On iPad the installed web sources can be opened as copies without a folder picker.
+  const bundled=new Set()
+  if(location.protocol==='https:'||location.protocol==='http:'){
+    for(const path of ['index.html','sw.js',...Array.from(document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=manifest]'),
+      el=>el.getAttribute('src')||el.getAttribute('href'))]){
+      if(path&&developerPath(path)===path)bundled.add(path)
+    }
+  }
   const picker=typeof window.showDirectoryPicker==='function'
   folderButton.hidden=!picker
   const report=message=>{status.textContent=message}
@@ -92,19 +100,20 @@ function openDeveloperMode(trigger,authorized=()=>trigger.isConnected&&trigger.c
 
   function updateControls(){
     folderButton.disabled=importField.disabled=pathField.disabled=createForm.querySelector('button').disabled=busy
-    fileList.disabled=busy||!directory
+    fileList.disabled=busy||(!directory&&!bundled.size)
     editor.disabled=saveButton.disabled=busy||!source
     previewButton.disabled=busy||!source||developerExtension(source.path)!=='html'
     saveButton.textContent=source?.inProject?'파일에 저장':'사본 다운로드'
   }
   function updateList(){
     fileList.replaceChildren(new Option('파일 선택',''))
-    for(const name of files.keys())fileList.add(new Option(name,name))
-    fileList.value=source?.inProject&&files.has(source.path)?source.path:''
+    for(const name of directory?files.keys():bundled)fileList.add(new Option(name,name))
+    const listed=directory?source?.inProject&&files.has(source.path):source?.bundled
+    fileList.value=listed?source.path:''
   }
-  function setSource(path,raw,inProject,handle=null,initial=''){
+  function setSource(path,raw,inProject,handle=null,initial='',bundledCopy=false){
     editor.value=raw===null?initial:raw.replace(/^\uFEFF/,'')
-    source={path,raw,handle,inProject,saved:editor.value}
+    source={path,raw,handle,inProject,bundled:bundledCopy,saved:editor.value}
     find('devFileName').textContent=path
     preview.hidden=true
     preview.replaceChildren()
@@ -152,6 +161,13 @@ function openDeveloperMode(trigger,authorized=()=>trigger.isConnected&&trigger.c
     if(!path||!discard()){updateList();return}
     const handle=files.get(path)
     try{
+      if(!directory&&bundled.has(path)){
+        const response=await fetch(path,{mode:'same-origin'})
+        if(!response.ok)throw Error('앱 소스 파일을 열 수 없어요.')
+        setSource(path,await readDeveloperFile(response),false,null,'',true)
+        report('현재 버전의 소스입니다. 편집한 내용은 사본으로 다운로드할 수 있어요.')
+        return
+      }
       setSource(path,await readDeveloperFile(await handle.getFile()),true,handle)
       report(path+' 파일을 열었어요.')
     }catch(error){
@@ -245,6 +261,9 @@ function openDeveloperMode(trigger,authorized=()=>trigger.isConnected&&trigger.c
   })
 
   report(picker?'index.html이 있는 앱 프로젝트 폴더를 연결하세요.':'이 브라우저에서는 원본을 열고 편집한 사본을 다운로드할 수 있어요.')
+  if(bundled.size)report('앱 '+schedulerRelease+'의 소스를 선택하면 편집한 사본을 다운로드할 수 있어요.')
+  updateList()
+  updateControls()
   document.body.append(dialog)
   dialog.showModal()
 }
@@ -279,7 +298,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true})
 
 function makeDeveloperPanelMovable(panel,handle){
-  let drag=null,position=null
+  let drag=null,position=null,moved=false
   const moveTo=(x,y)=>{
     const {width,height}=panel.getBoundingClientRect()
     position={
@@ -291,14 +310,24 @@ function makeDeveloperPanelMovable(panel,handle){
   handle.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0)return
     const rect=panel.getBoundingClientRect()
-    drag={id:event.pointerId,x:event.clientX-rect.left,y:event.clientY-rect.top}
-    handle.setPointerCapture(event.pointerId)
+    moved=false
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:rect.left,top:rect.top}
+    event.target.setPointerCapture(event.pointerId)
   })
   handle.addEventListener('pointermove',event=>{
-    if(drag?.id===event.pointerId)moveTo(event.clientX-drag.x,event.clientY-drag.y)
+    if(drag?.id!==event.pointerId)return
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y
+    if(!moved&&Math.hypot(dx,dy)<4)return
+    moved=true
+    moveTo(drag.left+dx,drag.top+dy)
   })
+  // A drag starting on Close must not also activate it on release.
+  handle.addEventListener('click',event=>{
+    if(moved&&event.detail){event.preventDefault();event.stopPropagation()}
+  },true)
   handle.addEventListener('lostpointercapture',()=>{drag=null})
   handle.addEventListener('keydown',event=>{
+    if(event.target.id!=='liveMove')return
     const offset={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key]
     if(!offset)return
     event.preventDefault()
@@ -328,7 +357,9 @@ function openLiveDeveloper(trigger){
       <button type="button" data-dev-page="today">오늘의 일정</button></div>
     </details>
     <details open><summary>CORD 기능</summary><div class="liveFlags">
-      ${adminCords.filter(feature=>!feature.command).map(feature=>`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.label}</label>`).join('')}
+      ${adminCords.map(feature=>feature.command
+        ?`<button type="button" data-dev-command="${feature.command}">${feature.label}</button>`
+        :`<label><input type="checkbox" data-dev-flag="${feature.key}" ${data.admin?.[feature.key]?'checked':''}>${feature.label}</label>`).join('')}
     </div></details>
     <details id="liveActions"><summary>현재 화면의 기능</summary><ul></ul></details>
     <details open><summary>화면 텍스트</summary>
@@ -341,7 +372,7 @@ function openLiveDeveloper(trigger){
   const find=id=>panel.querySelector('#'+id)
   const pick=find('livePick'),input=find('liveText'),saveText=find('liveSave'),restore=find('liveRestore'),status=find('liveStatus')
   const actions=find('liveActions')
-  const stopMoving=makeDeveloperPanelMovable(panel,find('liveMove'))
+  const stopMoving=makeDeveloperPanelMovable(panel,panel.querySelector('header'))
   const targetSelector='h1,h2,h3,h4,label,button,summary,p,small,b,strong,span'
   let target=null,picking=false,highlight=null
   const active=()=>liveDeveloper===panel&&panel.isConnected
@@ -444,6 +475,17 @@ function openLiveDeveloper(trigger){
     }
   })
   panel.addEventListener('click',e=>{
+    const command=e.target.closest('[data-dev-command]')?.dataset.devCommand
+    if(command){
+      const feature=adminCords.find(item=>item.command===command)
+      if(page!=='settings'){status.textContent='설정 화면에서 이 명령을 선택해 주세요.';return}
+      $('.adminSettings').open=true
+      $('#adminCode').value=feature.cord??feature.label
+      adminFeature()
+      $('#adminFeature').scrollIntoView({block:'center'})
+      status.textContent='설정의 CORD에서 확인을 눌러 실행하세요.'
+      return
+    }
     const destination=e.target.closest('[data-dev-page]')?.dataset.devPage
     if(!destination)return
     setPicking(false)
