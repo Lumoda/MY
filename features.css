@@ -441,6 +441,11 @@ body:has(.gifLayer.placing){overflow:hidden}
 .tableBox :is(td,td button,td button:not(:disabled):active){transform:none;transition:none;animation:none}
 .tableBox td button{height:44px;min-height:44px;display:grid;place-items:center;text-align:center;line-height:1.18}
 .tableBox .slotText{max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tableBox td:has(.betweenRows){position:relative}
+.tableBox .slotText.betweenRows{
+  position:absolute;inset:auto 3px -.5px;translate:0 50%;
+  z-index:1;pointer-events:none
+}
 .tableBox td button:active{filter:none}
 .month .day:active{filter:none;background-color:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 /* Leave the hour column available for native scrolling in every tool. */
