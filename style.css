@@ -1,12 +1,12 @@
 :root{
-  --h:260; --rotate:0deg; --ink:hsl(var(--h) 34% 24%);--muted:hsl(var(--h) 20% 42%);
+  --h:260; --rotate:0deg; --page-fill:hsl(var(--h) 26% 97%); --ink:hsl(var(--h) 34% 24%);--muted:hsl(var(--h) 20% 42%);
   --accent:hsl(var(--h) 61% 55%);--soft:hsl(var(--h) 100% 95%);--border:hsl(var(--h) 30% 54% / .17);
   --shadow:0 12px 38px hsl(var(--h) 40% 48% / .1),0 2px 8px hsl(var(--h) 40% 48% / .06);
   font:16px/1.48 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
   color:var(--ink);letter-spacing:-.035em; -webkit-text-size-adjust:100%; background:var(--soft);touch-action:pan-x pan-y
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100dvh;background:hsl(var(--h) 26% 97%)}
+body{margin:0;min-height:100dvh;background:var(--page-fill)}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;min-width:0}
 button,.upload{cursor:pointer;touch-action:pan-x pan-y}
 button{border:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;padding:0;transition:background-color .2s,box-shadow .2s,filter .16s}
@@ -329,7 +329,7 @@ progress::-webkit-progress-value{background:var(--accent)}
   -webkit-backdrop-filter:none;backdrop-filter:none
 }
 .home .rail.tabs.on-dark{box-shadow:inset 0 1px 0 #ffffff38}
-.home:not(.horizon) .rail.tabs,.device .home:not(.horizon) .rail.tabs{
+.home .rail.tabs,.device .home .rail.tabs{
   background:color-mix(in srgb,color-mix(in srgb,var(--base,white) 84%,var(--home-edge,var(--soft))) 64%,transparent)
 }
 .device .home .rail.tabs{padding-inline:1%;box-shadow:inset 0 .15cqw #21163326;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}

@@ -180,7 +180,10 @@ function positionHome(){
   const {palette:colors,ratio}=source?{palette:config.palette||palette,ratio:config.ratio}:stock(config)
   const frame=back.getBoundingClientRect()
   const rootStyle=document.documentElement.style
-  if(isHome&&frame.width&&frame.height)homeColors(rootStyle,frame,colors,ratio,crop)
+  if(isHome&&frame.width&&frame.height){
+    homeColors(rootStyle,frame,colors,ratio,crop)
+    if(config.homeModel!=='horizon')rootStyle.setProperty('--photo-top',topColor(frame,colors,ratio,crop))
+  }
   if(shared&&frame.width&&frame.height){
     rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
     extendPhoto(rootStyle,'--edge-photo',back,rect)
@@ -383,7 +386,7 @@ function settings(){
   return frame('설정',`<section class="glass panel prefs">
     <h2>홈 화면 미리보기</h2>
     <div class="previews"><div class="currentDevice"><div class="device" inert></div><small></small>${button('adjustCurrent','','coverBtn','사진 위치 조정 열기')}</div></div>
-    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','홈 모델')}</div>
+    <div class="line center wallActions"><label class="pill upload">${icon('camera',18)}배경 사진 선택<input type="file" accept="image/*" id="wallFile"></label>${button('resetWall','기본 배경')}${button('homeModels','Model')}</div>
     <div class="cropAction">${button('adjustCurrent','사진 위치 조정','subtle')}</div>
     ${toggleRow('allPages','모든 화면에 배경 적용',data.allPages)}
     <hr><div class="palettes">${colorPicker('color','테마 색상',themeHex,data.customColor)}${colorPicker('introColor','시작 화면 배경',introHex,data.launchColor)}</div>
@@ -421,7 +424,7 @@ function showHomeModels(){
         ${name}<span>${icon('done',14)}</span>
       </button>
     </div>`).join('')
-  modal('홈 화면 모델',`<div id="homeModels">${options}</div>`,false,true)
+  modal('Model',`<div id="homeModels">${options}</div>`,false,true)
   paintModelChoices()
 }
 function paintModelChoices(){
@@ -460,7 +463,7 @@ function fitPreview(box,editIndex=null){
   const badge=home.querySelector('.countdown')
   const edge=Math.min(36,Math.max(18,min*.031))
   badge.style.fontSize=px(Math.min(24,Math.max(18,min*.026)))
-  if(home.classList.contains('horizon'))return {width,height:height-top-bottom-2*barHeight}
+  if(home.classList.contains('horizon'))return {width,height:height-top-barHeight}
   Object.assign(badge.style,{left:px(edge),top:px(edge+top),minHeight:px(Math.min(56,Math.max(44,min*.064)))})
   return {width,height}
 }

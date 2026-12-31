@@ -264,7 +264,7 @@ function navigation(active,preview=false,model=data.homeModel){
     ?{home:'홈',calendar:menu.calendar,timer:menu.timer,notes:'요약노트',settings:menu.settings}
     :{home:'홈',...menu}
   const selected=({week:'calendar',subject:'notes'})[active]||active
-  return `<nav class="rail${model==='horizon'?'':' glass'} tabs" aria-label="메뉴">
+  return `<nav class="rail glass tabs" aria-label="메뉴">
     ${Object.entries(items).map(([id,name])=>launchButton(id,name,preview,id===selected)).join('')}
   </nav>`
 }
