@@ -55,9 +55,7 @@ function save(){
   catch {read();toast('저장할 공간이나 권한이 부족해요.');return false}
   finally {if(scheduledStart!==data.start)scheduleTick()}
 }
-read()
-today=studyDay(new Date(),data.late)
-const dbReady=new Promise((resolve,reject)=>{
+const dbReady=firstPaint.then(()=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('Lumoda',1)
   req.onupgradeneeded=()=>{ req.result.createObjectStore('media'); req.result.createObjectStore('notes',{keyPath:'id'}) }
   req.onsuccess=()=>{
@@ -67,7 +65,7 @@ const dbReady=new Promise((resolve,reject)=>{
   }
   req.onblocked=()=>reject(new Error('Lumoda storage is blocked'))
   req.onerror=()=>reject(req.error)
-})
+}))
 dbReady.catch(()=>toast('사진과 메모를 저장하려면 브라우저 저장 권한이 필요해요.'))
 // Some temporary WebKit stores support ArrayBuffer but reject Blob writes.
 // Keep the original bytes, type and file name. Normal stores keep native Blobs.
@@ -267,9 +265,10 @@ sheet.addEventListener('cancel',e=>{
   if(sheet.querySelector('#noteForm')){e.preventDefault();return}
   if(sheet.classList.contains('drawer')){e.preventDefault();dismissSheet()}
 })
-function go(to,arg){
+function go(to,arg,settingsSaved=false){
   if(gifPlacement)return
   const crossingHome=(page==='home')!==(to==='home')
+  const oldColor=$('meta[name="theme-color"]').content
   if(sheet.open)sheet.close()
   if(page==='settings' && draft){
     if(draft.file)URL.revokeObjectURL(draft.wall)
@@ -285,9 +284,22 @@ function go(to,arg){
   if(to==='stats')report=arg||civil
   if(to==='subject')subjectId=arg
   page=to
-  render(crossingHome)
+  render()
   window.scrollTo(0,0)
   document.body.classList.remove('pageScrolled')
+  const color=$('meta[name="theme-color"]').content
+  if(crossingHome&&color!==oldColor){
+    try{
+      sessionStorage.setItem(routeKey,JSON.stringify({page,month,selected,report,color,settingsSaved,at:Date.now()}))
+      document.dispatchEvent(new Event('schedulerreload'))
+      location.reload()
+      return
+    }catch{
+      // The destination is already usable when session storage is unavailable.
+      try{sessionStorage.removeItem(routeKey)}catch{}
+    }
+  }
+  if(settingsSaved)toast('설정을 저장했어요.')
 }
 function frame(title,body,action='',back='home',cls='',picker=''){
   return `<div class="page ${cls}"><header><div>${circle(back,'back','뒤로')}<h1>${title}</h1></div>${picker}<div>${action}${back!=='home'?circle('home','home','홈'):''}</div></header>${body}</div>`
@@ -761,11 +773,11 @@ function preview(){
   stylePreviews()
 }
 
-function render(refreshStatus=false){
+function render(){
   const top=$('.tableBox tbody')?.scrollTop
   clearUrls();theme(homeConfig())
   root.innerHTML=({home,calendar,week,timer,stats,notes,subject,settings})[page]()
-  positionHome(refreshStatus===true)
+  positionHome()
   if(page==='settings')preview()
   if(page==='subject')showNotes().catch(fail)
   if(page==='week'&&top!=null) $('.tableBox tbody').scrollTop=top
@@ -890,7 +902,7 @@ async function act(action){
           location.reload()
           return
         }
-        await act('home');toast('설정을 저장했어요.')
+        go('home',null,true)
       }break
     }
   }
@@ -1104,14 +1116,13 @@ for(const name of ['copy','contextmenu','selectstart','dragstart']){
     if(!e.target.closest?.('input:not([type]),input[type=text],input[type=search],input[type=number],input[type=date],textarea,[contenteditable=true]'))e.preventDefault()
   })
 }
-scheduleTick()
 let introRun=0
 const splash=$('#splash')
-watchViewport()
 window.addEventListener('scroll',()=>{
   document.body.classList.toggle('pageScrolled',page!=='home'&&window.scrollY>8)
 },{passive:true})
 function syncIntroWall(){
+  if(document.documentElement.classList.contains('starting'))return
   const layer=$('#splash .intro-wall')
   const config=draft||data,src=draft?draft.wall:wallpaper
   const crop=cropFor(config,chosenIndex(config))
@@ -1169,7 +1180,7 @@ splash.addEventListener('click',()=>{
 })
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 async function prepareWallpaper(){
-  await loadWallpaper()
+  try{await loadWallpaper()}finally{document.documentElement.classList.remove('starting')}
   syncIntroWall()
   if(!wallpaper){
     const image=new Image()
@@ -1183,6 +1194,29 @@ async function prepareGifs(){
   await Promise.allSettled([...root.querySelectorAll('.homeGif')].map(img=>img.decode()))
 }
 async function launchApp(){
+  await firstPaint
+  read()
+  today=studyDay(new Date(),data.late)
+  scheduleTick()
+  if(resumeRoute){
+    splash.classList.remove('loading')
+    const validDay=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value:today
+    page=resumeRoute.page
+    month=validDay(resumeRoute.month)
+    selected=validDay(resumeRoute.selected)
+    report=validDay(resumeRoute.report)
+    loadedWall=wallSignature(data)
+    if(data.photo||data.admin?.gif)await Promise.all([
+      data.photo&&loadWallpaper(true).catch(fail),
+      data.admin?.gif&&ensureGifs().catch(fail)
+    ])
+    render()
+    document.documentElement.classList.remove('resuming')
+    watchViewport()
+    if(resumeRoute.settingsSaved)toast('설정을 저장했어요.')
+    return
+  }
+  watchViewport()
   const run=++introRun
   let skip=false
   const skipped=new Promise(resolve=>{skipLogo=()=>{skip=true;resolve()}})
@@ -1191,7 +1225,7 @@ async function launchApp(){
   render()
   syncIntroWall()
   const ready=Promise.allSettled([dbReady,prepareWallpaper().catch(fail),prepareGifs().catch(fail),
-    document.fonts.ready,new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))])
+    document.fonts.ready,document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):null])
   try{
     if(data.intro)startLogo()
     // Keep the original 5.16s drawing and 0.8s fade. Slow loads hold the final frame.
@@ -1215,4 +1249,6 @@ async function launchApp(){
 }
 launchApp()
 window.addEventListener('pageshow',e=>{if(e.persisted){tick();scheduleTick()}})
-if(location.protocol!=='file:'&&!$('meta[name="local-media"]')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(console.warn)
+firstPaint.then(()=>{
+  if(location.protocol!=='file:'&&!$('meta[name="local-media"]')&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(console.warn)
+})

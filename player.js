@@ -269,7 +269,7 @@
     }
     local()
   }
-  function load(i){
+  function load(i,resume){
     const track=tracks[i]
     if(!track)return
     openList(false)
@@ -281,9 +281,27 @@
     objectURL=track.file?URL.createObjectURL(track.file):''
     audio.src=objectURL||track.src
     local()
-    start()
+    if(resume){
+      audio.volume=resume.volume
+      audio.currentTime=resume.time
+    }
+    if(!resume||resume.playing)start()
     if(track.file&&!track.id)readTags(track.file).catch(()=>{})
     connectSession(true)
+  }
+  // Transfer File references through this history entry only, then discard them.
+  document.addEventListener('schedulerreload',()=>{
+    if(system||!tracks[index])return
+    const music={tracks,index,time:audio.currentTime,playing:!audio.paused,volume:audio.volume}
+    try{history.replaceState({...history.state,schedulerMusic:music},'')}catch{}
+  })
+  if(history.state?.schedulerMusic){
+    const {schedulerMusic:music,...state}=history.state
+    history.replaceState(state,'')
+    if(resumeRoute){
+      tracks=music.tracks
+      load(music.index,music)
+    }
   }
   function previous(){
     if(audio.currentTime>3||index===0)seekLocal(0)

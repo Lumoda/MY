@@ -128,16 +128,10 @@ function extendPhoto(target,name,layer,rect){
   const {x,y,width,height}=rect
   target.setProperty(name,`var(--soft) ${layer.style.backgroundImage} ${x}px ${y*4}px / ${width}px ${height*4}px no-repeat`)
 }
-function syncStatusColor(refresh=false){
+function syncStatusColor(){
   const meta=$('meta[name="theme-color"]')
   const color=getComputedStyle($('#iosEdge')).backgroundColor
-  if(meta.content===color)return
-  if(refresh){
-    // Give WebKit a fresh theme hint without navigating or moving the viewport.
-    const next=meta.cloneNode()
-    next.content=color
-    meta.replaceWith(next)
-  }else meta.content=color
+  if(meta.content!==color)meta.content=color
 }
 let loadedWall
 function wallSignature(config){
@@ -145,7 +139,7 @@ function wallSignature(config){
   const tint=source==='lake'?(config.customColor||config.theme):null
   return JSON.stringify([source,tint,config.deviceMode??'auto',screens.map((_,i)=>cropFor(config,i))])
 }
-async function loadWallpaper(){
+async function loadWallpaper(beforeRender=false){
   const request=++wallRequest
   const file=data.photo && await db('media','get','wall')
   if(request!==wallRequest)return
@@ -163,14 +157,14 @@ async function loadWallpaper(){
   wallpaper=next;palette=colors;data.ratio=ratio
   loadedWall=wallSignature(data)
   document.body.classList.toggle('custom',!!wallpaper)
-  positionHome()
+  if(!beforeRender)positionHome()
   if(previous)URL.revokeObjectURL(previous)
 }
 // GIF placement should show the layout currently selected in Settings before saving.
 function homeConfig(){
   return gifPlacement&&page==='home'?draft:data
 }
-function positionHome(refreshStatus=false){
+function positionHome(){
   const screen=screenIndex()
   root.classList.add('touch')
   root.classList.toggle('phone',screen===1)
@@ -201,7 +195,7 @@ function positionHome(refreshStatus=false){
     rootStyle.setProperty('--home-edge',topColor(frame,colors,ratio,crop))
     extendPhoto(rootStyle,'--edge-photo',back,rect)
   }
-  syncStatusColor(refreshStatus===true)
+  syncStatusColor()
   if(!isHome){
     const bar=$('#app>nav.tabs')
     if(!bar)root.insertAdjacentHTML('beforeend',navigation(page))

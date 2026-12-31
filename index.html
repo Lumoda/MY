@@ -1,9 +1,33 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" class="starting">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#c2b7e9">
+  <script>
+    const routeKey='lumoda.route:'+location.pathname
+    const resumeRoute=(()=>{
+      try{
+        const raw=sessionStorage.getItem(routeKey)
+        if(!raw)return
+        sessionStorage.removeItem(routeKey)
+        const route=JSON.parse(raw)
+        if(!['home','calendar','week','timer','notes','stats','settings'].includes(route.page)
+          ||Math.abs(Date.now()-route.at)>30000||!CSS.supports('color',route.color))return
+        document.querySelector('meta[name="theme-color"]').content=route.color
+        document.documentElement.style.setProperty('--route-color',route.color)
+        document.documentElement.classList.replace('starting','resuming')
+        return route
+      }catch{}
+    })()
+    if('scrollRestoration' in history)history.scrollRestoration='manual'
+  </script>
+  <style>
+    html.resuming,html.resuming body,html.resuming #backdrop{background:var(--route-color)}
+    html.resuming #splash{display:none!important}
+    html.starting #splash .intro-wall{background-image:none}
+    html.starting:has(#splash:not([hidden])){background-image:none}
+  </style>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="L.Scheduler">
   <title>L.Scheduler</title>
@@ -21,7 +45,7 @@
   <main id="app"></main>
   <dialog id="sheet"></dialog>
   <div id="toast" role="status" popover="manual"></div>
-  <div id="splash" aria-hidden="true">
+  <div id="splash" class="loading" aria-hidden="true">
     <div class="intro-wall"></div>
     <div class="identity">
       <div class="mark">
@@ -68,6 +92,11 @@
     </div>
     <small class="releaseStamp"><span>RELEASE</span> <b id="releaseNumber"></b></small>
   </div>
+  <script>
+    if(resumeRoute)document.getElementById('splash').hidden=true
+    const firstPaint=resumeRoute?Promise.resolve():new Promise(resolve=>
+      requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  </script>
   <script src="release.js"></script>
   <script src="model.js"></script>
   <script src="planner.js"></script>

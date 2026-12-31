@@ -7,15 +7,12 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(names=>Promis
 const resources=new Set(shell.map(path=>new URL(path,self.registration.scope).href))
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||!resources.has(e.request.url))return
-  if(/\.(webp|jpg|png)$/.test(e.request.url)){
-    e.respondWith(caches.match(e.request,{cacheName}).then(hit=>hit||fetch(e.request)))
-    return
-  }
   if(e.request.url===new URL(merryAudio,self.registration.scope).href){
     e.respondWith(serveMerryAudio(e.request))
     return
   }
-  e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))
+  // The install event has already cached the complete release atomically.
+  e.respondWith(caches.match(e.request,{cacheName}).then(hit=>hit||fetch(e.request)))
 })
 async function serveMerryAudio(request){
   const cache=await caches.open(cacheName)
