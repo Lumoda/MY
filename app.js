@@ -84,6 +84,7 @@ async function packAttachment(value){
   if(value instanceof Blob)return {schedulerBytes:await value.arrayBuffer(),type:value.type,
     name:value.name,lastModified:value.lastModified}
   if(value?.file instanceof Blob)return {...value,file:await packAttachment(value.file)}
+  if(Array.isArray(value?.files))return {...value,files:await packAttachment(value.files)}
   return value
 }
 function unpackAttachment(value){
@@ -93,6 +94,7 @@ function unpackAttachment(value){
     return name===undefined?new Blob([schedulerBytes],{type}):new File([schedulerBytes],name,{type,lastModified})
   }
   if(value?.file?.schedulerBytes)return {...value,file:unpackAttachment(value.file)}
+  if(Array.isArray(value?.files))return {...value,files:unpackAttachment(value.files)}
   return value
 }
 async function writeAttachment(value,write){
@@ -100,7 +102,7 @@ async function writeAttachment(value,write){
   catch(error){
     if(!['UnknownError','DataCloneError'].includes(error?.name))throw error
     const files=Array.isArray(value)?value:[value]
-    if(!files.some(item=>item instanceof Blob||item?.file instanceof Blob))throw error
+    if(!files.some(item=>item instanceof Blob||item?.file instanceof Blob||item?.files?.some(file=>file instanceof Blob)))throw error
     return write(await packAttachment(value))
   }
 }
@@ -438,23 +440,32 @@ async function showNotes(){
   const id=subjectId
   const list=(await notesForSubject(id)).sort((a,b)=>b.updated-a.updated)
   if(page!=='subject'||id!==subjectId)return
-  $('#entries').innerHTML=list.length?list.map(n=>button('edit:'+n.id,`${n.file?'<img loading="lazy" src="'+url(n.file)+'" alt="문제 사진">':''}<span>${escapeHTML(n.text)}</span><small>${fmt(key(new Date(n.updated)),true)}</small>`,'glass entry')).join(''):empty('notes','저장된 오답이 없어요.','newNote','첫 오답 작성')
+  $('#entries').innerHTML=list.length?list.map(note=>{
+    const photos=notePhotos(note).map(file=>`<img loading="lazy" src="${url(file)}" alt="문제 사진">`).join('')
+    const content=`${photos}<span>${escapeHTML(note.text)}</span><small>${fmt(key(new Date(note.updated)),true)}</small>`
+    return button('edit:'+note.id,content,'glass entry')
+  }).join(''):empty('notes','저장된 오답이 없어요.','newNote','첫 오답 작성')
 }
 function subject(){
   return frame(escapeHTML(findSubject().name),`<div class="line actions">${button('rename','이름 변경','subtle')}${button('deleteSubject','요약노트 삭제하기','subtle danger')}</div><div id="entries" class="folders"></div>`,button('newNote',icon('add',18)+'오답 추가'),'notes')
 }
 let editing
+const notePhotos=note=>Array.isArray(note.files)?note.files:note.file?[note.file]:[]
 async function noteDialog(id){
   editing=id?await db('notes','get',id):{id:crypto.randomUUID(),subject:subjectId,text:''}
+  editing.files=[...notePhotos(editing)]
+  delete editing.file
   modal(id?'오답 편집':'새 오답',`<form id="noteForm">
     <div id="attachment"></div>
-    <label class="pill upload">${icon('camera',18)} 사진 첨부<input type="file" id="noteFile" accept="image/*"></label>
+    <label class="pill upload">${icon('camera',18)} 사진 첨부<input type="file" id="noteFile" accept="image/*" multiple></label>
     <label>메모<textarea id="memo" rows="6" placeholder="틀린 이유와 다음에 기억할 점을 적어 보세요.">${escapeHTML(editing.text)}</textarea></label>
     <div class="line">${id?button('removeNote','삭제'):''}<button class="primary grow">저장</button></div></form>`)
   drawAttachment()
 }
 function drawAttachment(){
-  $('#attachment').innerHTML=editing.file?`<img src="${url(editing.file)}" alt="문제 사진">${button('clearNoteFile','사진 빼기','subtle')}`:''
+  const attachment=$('#attachment')
+  for(const img of attachment.querySelectorAll('img'))URL.revokeObjectURL(img.src)
+  attachment.innerHTML=editing.files.map((file,index)=>`<div class="notePhoto"><img src="${url(file)}" alt="문제 사진 ${index+1}">${button('clearNoteFile:'+index,'사진 빼기','subtle')}</div>`).join('')
 }
 
 function photoRect(frame,ratio,crop){
@@ -880,7 +891,7 @@ async function act(action){
         data.subjects=[];save();render()
       }break
     case 'edit':case 'newNote':await noteDialog(id);break
-    case 'clearNoteFile':editing.file=null;drawAttachment();break
+    case 'clearNoteFile':editing.files.splice(Number(id),1);drawAttachment();break
     case 'removeNote':
       if(confirm('이 오답을 삭제할까요?')){
         await db('notes','delete',editing.id);sheet.close();render()
@@ -1047,7 +1058,27 @@ document.addEventListener('change',async e=>{
     return
   }
   if(input.id==='settingsDate' && input.value && input.checkValidity()){draft.exam=input.value;preview()}
-  if(input.id!=='noteFile'&&input.id!=='wallFile')return
+  if(input.id==='noteFile'){
+    const files=Array.from(input.files||[])
+    input.value=''
+    const note=editing,submit=$('#noteForm .primary')
+    input.disabled=submit.disabled=true
+    try{
+      for(const file of files){
+        const src=URL.createObjectURL(file),image=new Image()
+        image.src=src
+        try{
+          await image.decode()
+          if(!input.isConnected||editing!==note)return
+          note.files.push(file)
+        }catch{toast('열 수 없는 사진을 제외했어요.')}
+        finally{URL.revokeObjectURL(src)}
+      }
+      if(input.isConnected&&editing===note)drawAttachment()
+    }finally{input.disabled=submit.disabled=false}
+    return
+  }
+  if(input.id!=='wallFile')return
   const file=input.files?.[0]
   if(!file)return
   input.value=''
@@ -1055,15 +1086,11 @@ document.addEventListener('change',async e=>{
   img.src=src
   try {await img.decode()}catch{URL.revokeObjectURL(src);return toast('이 사진을 열 수 없어요. 다른 형식으로 시도해 주세요.')}
   if(!input.isConnected){URL.revokeObjectURL(src);return}
-  if(input.id==='wallFile'){
-    if(draft.file)URL.revokeObjectURL(draft.wall)
-    draft.ratio=img.naturalWidth/img.naturalHeight
-    draft.palette=sampleImage(img)
-    draft.crops=screens.map(()=>centerCrop())
-    draft.file=file;draft.wall=src;draft.photo=true;preview()
-  }else{
-    URL.revokeObjectURL(src);editing.file=file;drawAttachment()
-  }
+  if(draft.file)URL.revokeObjectURL(draft.wall)
+  draft.ratio=img.naturalWidth/img.naturalHeight
+  draft.palette=sampleImage(img)
+  draft.crops=screens.map(()=>centerCrop())
+  draft.file=file;draft.wall=src;draft.photo=true;preview()
 })
 sheet.addEventListener('submit',async e=>{
   e.preventDefault()
@@ -1073,7 +1100,8 @@ sheet.addEventListener('submit',async e=>{
     if(f.id==='todoForm'){saveTodos(f.elements.todoText.value);return}
     if(f.id==='noteForm'){
       editing.text=$('#memo').value.trim()
-      if(!editing.text&&!editing.file)return toast('사진이나 메모를 추가해 주세요.')
+      if(!editing.text&&!editing.files.length)return toast('사진이나 메모를 추가해 주세요.')
+      if($('#noteFile').disabled)return
       editing.updated=Date.now()
       await db('notes','put',editing)
     }else{

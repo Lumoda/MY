@@ -319,6 +319,14 @@ progress::-webkit-progress-value{background:var(--accent)}
 .entry span{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
 .entry small{margin-top:auto}
 #attachment:empty{display:none}
+#attachment{display:grid;gap:24px}
+.notePhoto{display:grid;justify-items:start;gap:14px}
+#entries.folders{display:block;columns:260px;column-gap:18px}
+#entries.folders>.entry{
+  display:inline-flex;vertical-align:top;width:100%;margin-bottom:18px;
+  break-inside:avoid;page-break-inside:avoid
+}
+#entries.folders>.empty{column-span:all}
 .actions{justify-content:flex-end;margin-bottom:16px}
 .upload{display:inline-flex;justify-content:center;align-items:center;gap:6px;position:relative;overflow:hidden}
 .upload input{opacity:0;cursor:pointer;position:absolute;inset:0;width:100%;height:100%;margin:0}
