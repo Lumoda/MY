@@ -441,8 +441,10 @@ async function showNotes(){
   const list=(await notesForSubject(id)).sort((a,b)=>b.updated-a.updated)
   if(page!=='subject'||id!==subjectId)return
   $('#entries').innerHTML=list.length?list.map(note=>{
-    const photos=notePhotos(note).map(file=>`<img loading="lazy" src="${url(file)}" alt="문제 사진">`).join('')
-    const content=`${photos}<span>${escapeHTML(note.text)}</span><small>${fmt(key(new Date(note.updated)),true)}</small>`
+    const photos=notePhotos(note)
+    const preview=photos.length?`<img loading="lazy" src="${url(photos[0])}" alt="첫 번째 문제 사진">`:''
+    const photoCount=photos.length>1?`사진 ${photos.length}장 · `:''
+    const content=`${preview}<span>${escapeHTML(note.text)}</span><small>${photoCount}${fmt(key(new Date(note.updated)),true)}</small>`
     return button('edit:'+note.id,content,'glass entry')
   }).join(''):empty('notes','저장된 오답이 없어요.','newNote','첫 오답 작성')
 }
