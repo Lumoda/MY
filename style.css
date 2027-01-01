@@ -321,10 +321,13 @@ progress::-webkit-progress-value{background:var(--accent)}
 #attachment:empty{display:none}
 #attachment{display:grid;gap:24px}
 .notePhoto{display:grid;justify-items:start;gap:14px}
-#entries.folders{display:block;columns:260px;column-gap:18px}
+#entries.folders{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));
+  align-items:start;gap:18px
+}
 #entries.folders>.entry{
-  display:flex;width:100%;margin-bottom:18px;
-  break-inside:avoid;page-break-inside:avoid;max-height:384px;overflow:hidden
+  display:flex;width:100%;margin:0;
+  max-height:384px;overflow:hidden
 }
 #entries.folders>.entry>img{flex:none}
 #entries.folders>.entry>span{
@@ -332,7 +335,7 @@ progress::-webkit-progress-value{background:var(--accent)}
   flex:0 1 auto;min-height:0;line-height:1.4
 }
 #entries.folders>.entry>small{flex:none;max-width:100%;line-height:1.4}
-#entries.folders>.empty{column-span:all}
+#entries.folders>.empty{grid-column:1/-1}
 .actions{justify-content:flex-end;margin-bottom:16px}
 .upload{display:inline-flex;justify-content:center;align-items:center;gap:6px;position:relative;overflow:hidden}
 .upload input{opacity:0;cursor:pointer;position:absolute;inset:0;width:100%;height:100%;margin:0}
